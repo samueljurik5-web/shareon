@@ -48,6 +48,9 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  /* iOS Safari ignores overflow-x: hidden on body for panning – clip never creates a scroll area */
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {

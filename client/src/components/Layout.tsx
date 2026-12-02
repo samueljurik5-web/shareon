@@ -31,7 +31,7 @@ export function Layout() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-elevated focus:px-4 focus:py-2">Preskočiť na obsah</a>
       <header className="sticky top-0 z-40 border-b border-line bg-night/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
