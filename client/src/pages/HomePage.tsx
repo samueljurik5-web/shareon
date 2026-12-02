@@ -63,9 +63,9 @@ export function HomePage() {
           src="/brand/maskot.webp"
           alt=""
           aria-hidden
-          width={480}
-          height={368}
-          className="pointer-events-none absolute right-2 top-3 w-[6.5rem] select-none sm:right-4 sm:top-5 sm:w-44 lg:w-52"
+          width={520}
+          height={410}
+          className="pointer-events-none absolute right-3 top-2 w-28 select-none sm:right-5 sm:top-4 sm:w-44 lg:w-52"
         />
         <div className="relative space-y-4 sm:space-y-5">
           <h1 id="hero-heading" className="max-w-[15rem] text-[1.6rem] font-extrabold leading-[1.1] tracking-tight text-ink sm:max-w-xl sm:text-4xl">
