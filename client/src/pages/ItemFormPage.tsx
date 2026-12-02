@@ -7,11 +7,13 @@ import { PhotoUploader } from '../components/PhotoUploader';
 import { PriceBreakdown } from '../components/PriceBreakdown';
 import { ProtectionNotice } from '../components/ProtectionNotice';
 import { ErrorState, Spinner } from '../components/States';
-import { addDaysIso, CATEGORY_LABELS, CONDITION_LABELS, daysLabel, hoursLabel, todayIso } from '../lib/format';
+import { addDaysIso, CATEGORY_LABELS, CONDITION_LABELS, daysLabel, formatEur, hoursLabel, todayIso } from '../lib/format';
 import { useUi } from '../context/UiContext';
 import { useAuth } from '../context/AuthContext';
 import { track } from '../lib/track';
-import { KOSICE_DISTRICTS } from '../lib/districts';
+import { LocationPicker } from '../components/LazyMap';
+import type { Place } from '../lib/geo';
+import { ChevronDown } from 'lucide-react';
 
 interface FormState {
   title: string;
@@ -37,14 +39,17 @@ interface FormState {
   replacementValue: string;
   serialNote: string;
   images: string[];
+  place: Place | null;
+  pickupEnabled: boolean;
+  deliveryEnabled: boolean;
+  deliveryFeePerKm: string;
+  deliveryMinFee: string;
+  deliveryMaxKm: string;
 }
 
-const DECLARATIONS = [
-  ['rightToOffer', 'Mám právo tento predmet ponúkať na požičanie.'],
-  ['accurateDescription', 'Popis predmetu je pravdivý a presný.'],
-  ['damageDisclosed', 'Uviedol/a som všetky existujúce poškodenia.'],
-  ['photosCurrent', 'Fotografie zobrazujú aktuálny stav predmetu.'],
-] as const;
+/** One checkbox for the four owner declarations (the server still records each of them). */
+const DECLARATION_KEYS = ['rightToOffer', 'accurateDescription', 'damageDisclosed', 'photosCurrent'] as const;
+const DECLARATION_TEXT = 'Vec môžem požičiavať, popis a fotky sú pravdivé a aktuálne a uviedol/a som všetky poškodenia.';
 
 export function ItemFormPage() {
   const { id } = useParams();
@@ -59,9 +64,10 @@ export function ItemFormPage() {
     title: '', category: 'GARDEN', description: '', city: user?.city ?? 'Košice', district: '', condition: 'GOOD',
     rentalAvailability: 'DAILY', dailyPrice: '', hourlyPrice: '', minRentalHours: '1', maxRentalHours: '8', minRentalDays: '1', maxRentalDays: '14',
     availableFromTime: '08:00', availableToTime: '20:00', bufferHours: '0',
-    availableFrom: todayIso(), availableTo: addDaysIso(todayIso(), 90), replacementValue: '', serialNote: '', images: [],
+    availableFrom: todayIso(), availableTo: addDaysIso(todayIso(), 365), replacementValue: '', serialNote: '', images: [],
+    place: null, pickupEnabled: true, deliveryEnabled: false, deliveryFeePerKm: '0,50', deliveryMinFee: '2', deliveryMaxKm: '10',
   });
-  const [decl, setDecl] = useState<Record<string, boolean>>({});
+  const [decl, setDecl] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -87,6 +93,14 @@ export function ItemFormPage() {
           availableFromTime: item.availableFromTime, availableToTime: item.availableToTime, bufferHours: String(item.bufferHours),
           condition: item.condition, availableFrom: item.availableFrom, availableTo: item.availableTo, replacementValue: String(item.replacementValueCents / 100),
           serialNote: item.serialNote ?? '', images: item.images.map((i) => i.url),
+          place: item.ownerLocation?.latitude != null && item.ownerLocation.longitude != null
+            ? { lat: item.ownerLocation.latitude, lng: item.ownerLocation.longitude, label: item.ownerLocation.address ?? 'Označené miesto' }
+            : null,
+          pickupEnabled: item.pickupEnabled ?? true,
+          deliveryEnabled: item.deliveryEnabled ?? false,
+          deliveryFeePerKm: String((item.ownerLocation?.deliveryFeePerKmCents ?? 50) / 100).replace('.', ','),
+          deliveryMinFee: String((item.ownerLocation?.deliveryMinFeeCents ?? 200) / 100).replace('.', ','),
+          deliveryMaxKm: String(item.ownerLocation?.deliveryMaxKm ?? 10),
         });
       })
       .catch((e) => setLoadError(e instanceof ApiError ? e.message : 'Chyba'))
@@ -133,7 +147,9 @@ export function ItemFormPage() {
     if (!(Number(form.replacementValue.replace(',', '.')) >= 1)) errs.replacementValue = 'Zadaj odhadovanú hodnotu predmetu.';
     if (!form.images.length) errs.images = 'Pridaj aspoň 1 fotografiu.';
     if (form.availableTo < form.availableFrom) errs.availableTo = 'Dátum „dostupné do“ musí byť po dátume „dostupné od“.';
-    if (!isEdit && DECLARATIONS.some(([k]) => !decl[k])) errs.declarations = 'Potvrď všetky vyhlásenia pred zverejnením.';
+    if (!form.place) errs.location = 'Označ na mape, kde si vec vyzdvihnúť.';
+    if (!form.pickupEnabled && !form.deliveryEnabled) errs.handover = 'Vyber aspoň jeden spôsob odovzdania.';
+    if (!isEdit && !decl) errs.declarations = 'Potvrď vyhlásenie pred zverejnením.';
     setErrors(errs);
     if (Object.keys(errs).length) return toast('Skontroluj zadané údaje.', 'error');
 
@@ -142,7 +158,12 @@ export function ItemFormPage() {
       category: form.category,
       description: form.description,
       city: form.city,
-      district: form.district || null,
+      ...(form.place ? { address: form.place.label, latitude: form.place.lat, longitude: form.place.lng } : {}),
+      pickupEnabled: form.pickupEnabled,
+      deliveryEnabled: form.deliveryEnabled,
+      ...(form.deliveryEnabled
+        ? { deliveryFeePerKm: num(form.deliveryFeePerKm), deliveryMinFee: num(form.deliveryMinFee), deliveryMaxKm: num(form.deliveryMaxKm) }
+        : {}),
       condition: form.condition,
       availableFrom: form.availableFrom,
       availableTo: form.availableTo,
@@ -170,7 +191,7 @@ export function ItemFormPage() {
       } else {
         const res = await post<{ item: { id: string } }>('/api/items', {
           ...payload,
-          declarations: Object.fromEntries(DECLARATIONS.map(([k]) => [k, true])),
+          declarations: Object.fromEntries(DECLARATION_KEYS.map((k) => [k, true])),
         });
         toast('Predmet bol zverejnený.');
         navigate(`/items/${res.item.id}`);
@@ -190,11 +211,17 @@ export function ItemFormPage() {
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto grid max-w-5xl grid-cols-1 gap-6 [&>*]:min-w-0 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-5">
-        <h1 className="text-2xl font-extrabold sm:text-3xl">{isEdit ? 'Upraviť predmet' : 'Pridať predmet'}</h1>
-        <div className="card space-y-4 p-5">
-          <TextField id="title" label="Názov" value={form.title} onChange={(e) => set('title', e.target.value)} error={errors.title} maxLength={100} required />
-          <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
+        <h1 className="text-2xl font-extrabold sm:text-3xl">{isEdit ? 'Upraviť vec' : 'Pridať vec'}</h1>
+
+        <section className="card p-5">
+          <PhotoUploader value={form.images} onChange={(v) => set('images', v)} label="Fotky (1–5)" />
+          {errors.images && <p className="field-error">{errors.images}</p>}
+        </section>
+
+        <section className="card space-y-4 p-5">
+          <TextField id="title" label="Čo požičiavaš" placeholder="napr. Vŕtačka Bosch" value={form.title} onChange={(e) => set('title', e.target.value)} error={errors.title} maxLength={100} required />
+          <div className="grid grid-cols-2 gap-3">
             <SelectField id="category" label="Kategória" value={form.category} onChange={(e) => set('category', e.target.value as Category)} error={errors.category}>
               {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </SelectField>
@@ -202,72 +229,92 @@ export function ItemFormPage() {
               {Object.entries(CONDITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </SelectField>
           </div>
-          <TextArea id="description" label="Popis" value={form.description} onChange={(e) => set('description', e.target.value)} error={errors.description} maxLength={3000} hint="Uveď príslušenstvo, rozmery a prípadné poškodenia." />
-          <TextField id="replacementValue" label="Odhadovaná hodnota predmetu (€)" inputMode="decimal" value={form.replacementValue} onChange={(e) => set('replacementValue', e.target.value)} error={errors.replacementValue} hint="Pomáha pri posúdení prípadnej škody. Nájomca neplatí žiadnu kauciu." />
-          <div className="grid gap-4 sm:grid-cols-3">
-            <TextField id="city" label="Mesto" value={form.city} onChange={(e) => set('city', e.target.value)} error={errors.city} />
-            <TextField id="availableFrom" type="date" label="Dostupné od" value={form.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} error={errors.availableFrom} />
-            <TextField id="availableTo" type="date" label="Dostupné do" value={form.availableTo} onChange={(e) => set('availableTo', e.target.value)} error={errors.availableTo} />
-          </div>
-          <SelectField id="district" label="Mestská časť v Košiciach (nepovinné)" value={form.district} onChange={(e) => set('district', e.target.value)} error={errors.district}>
-            <option value="">Neuvádzať</option>
-            {KOSICE_DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-          </SelectField>
-          <p className="-mt-2 text-xs text-ink-3">Pri predmete sa zobrazí len orientačná vzdialenosť od centra Košíc – nikdy nie tvoja adresa.</p>
-          <TextField id="serialNote" label="Sériové číslo alebo identifikačná poznámka (nepovinné)" value={form.serialNote} onChange={(e) => set('serialNote', e.target.value)} hint="Zobrazí sa len tebe a administrátorovi." maxLength={200} />
-        </div>
-        <fieldset className="card space-y-4 p-5">
-          <legend className="sr-only">Spôsob prenájmu</legend>
-          <h2 className="font-bold">Spôsob prenájmu</h2>
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Spôsob prenájmu">
-            {([['DAILY', 'Len na dni'], ['HOURLY', 'Len na hodiny'], ['BOTH', 'Na dni aj hodiny']] as const).map(([k, label]) => (
+          <TextArea id="description" label="Popis" placeholder="Príslušenstvo, rozmery, prípadné poškodenia…" value={form.description} onChange={(e) => set('description', e.target.value)} error={errors.description} maxLength={3000} />
+        </section>
+
+        <section className="card space-y-4 p-5">
+          <h2 className="font-bold">Cena</h2>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Spôsob prenájmu">
+            {([['DAILY', 'Na dni'], ['HOURLY', 'Na hodiny'], ['BOTH', 'Oboje']] as const).map(([k, label]) => (
               <button key={k} type="button" role="radio" aria-checked={form.rentalAvailability === k} onClick={() => set('rentalAvailability', k)}
                 className={`chip justify-center ${form.rentalAvailability === k ? 'chip-active' : ''}`}>{label}</button>
             ))}
           </div>
           {errors.rentalModes && <p className="field-error">{errors.rentalModes}</p>}
-          {daily && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField id="dailyPrice" label="Cena za deň (€)" inputMode="decimal" value={form.dailyPrice} onChange={(e) => set('dailyPrice', e.target.value)} error={errors.dailyPrice} />
-              <TextField id="minRentalDays" label="Min. počet dní" type="number" min={1} max={90} value={form.minRentalDays} onChange={(e) => set('minRentalDays', e.target.value)} error={errors.minRentalDays} />
-              <TextField id="maxRentalDays" label="Max. počet dní" type="number" min={1} max={90} value={form.maxRentalDays} onChange={(e) => set('maxRentalDays', e.target.value)} error={errors.maxRentalDays} />
+          <div className="grid grid-cols-2 gap-3">
+            {daily && <TextField id="dailyPrice" label="€ za deň" inputMode="decimal" value={form.dailyPrice} onChange={(e) => set('dailyPrice', e.target.value)} error={errors.dailyPrice} />}
+            {hourly && <TextField id="hourlyPrice" label="€ za hodinu" inputMode="decimal" value={form.hourlyPrice} onChange={(e) => set('hourlyPrice', e.target.value)} error={errors.hourlyPrice} />}
+            <TextField id="replacementValue" label="Hodnota veci (€)" inputMode="decimal" value={form.replacementValue} onChange={(e) => set('replacementValue', e.target.value)} error={errors.replacementValue} hint="Pre prípad škody." />
+          </div>
+        </section>
+
+        <section className="card space-y-4 p-5">
+          <h2 className="font-bold">Kde a ako ju odovzdáš</h2>
+          <LocationPicker value={form.place} onChange={(p) => set('place', p)} />
+          {errors.location && <p className="field-error">{errors.location}</p>}
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Spôsob odovzdania">
+            {([['pickupEnabled', 'Vyzdvihne si u mňa', 'zadarmo'], ['deliveryEnabled', 'Donesiem ju', 'za poplatok']] as const).map(([k, label, sub]) => (
+              <button key={k} type="button" aria-pressed={form[k]} onClick={() => set(k, !form[k])}
+                className={`rounded-2xl border p-3 text-left transition-colors ${form[k] ? 'border-neon-blue/60 bg-neon-blue/10' : 'border-line bg-night-2 hover:bg-elevated'}`}>
+                <span className="block text-sm font-bold">{form[k] ? '✓ ' : ''}{label}</span>
+                <span className="text-xs text-ink-3">{sub}</span>
+              </button>
+            ))}
+          </div>
+          {errors.handover && <p className="field-error">{errors.handover}</p>}
+          {form.deliveryEnabled && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-3">
+                <TextField id="deliveryFeePerKm" label="€ za km" inputMode="decimal" value={form.deliveryFeePerKm} onChange={(e) => set('deliveryFeePerKm', e.target.value)} error={errors.deliveryFeePerKm} />
+                <TextField id="deliveryMinFee" label="Minimum €" inputMode="decimal" value={form.deliveryMinFee} onChange={(e) => set('deliveryMinFee', e.target.value)} error={errors.deliveryMinFee} />
+                <TextField id="deliveryMaxKm" label="Do km" type="number" min={1} max={100} value={form.deliveryMaxKm} onChange={(e) => set('deliveryMaxKm', e.target.value)} error={errors.deliveryMaxKm} />
+              </div>
+              <p className="text-xs text-ink-3">
+                Cenu doručenia vypočítame nájomcovi podľa vzdialenosti, napr. 5 km = {formatEur(Math.max(num(form.deliveryMinFee) * 100 || 0, Math.round(num(form.deliveryFeePerKm) * 5 * 10) * 10 || 0))}.
+              </p>
             </div>
           )}
-          {hourly && (
-            <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <TextField id="hourlyPrice" label="Cena za hodinu (€)" inputMode="decimal" value={form.hourlyPrice} onChange={(e) => set('hourlyPrice', e.target.value)} error={errors.hourlyPrice} />
-                <TextField id="minRentalHours" label="Min. počet hodín" type="number" min={1} max={24} value={form.minRentalHours} onChange={(e) => set('minRentalHours', e.target.value)} error={errors.minRentalHours} />
-                <TextField id="maxRentalHours" label="Max. počet hodín" type="number" min={1} max={24} value={form.maxRentalHours} onChange={(e) => set('maxRentalHours', e.target.value)} error={errors.maxRentalHours} />
+        </section>
+
+        <details className="card group p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-bold">
+            Ďalšie nastavenia <span className="text-sm font-normal text-ink-3">nepovinné</span>
+            <ChevronDown className="h-5 w-5 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="mt-4 space-y-4">
+            {daily && (
+              <div className="grid grid-cols-2 gap-3">
+                <TextField id="minRentalDays" label="Min. dní" type="number" min={1} max={90} value={form.minRentalDays} onChange={(e) => set('minRentalDays', e.target.value)} error={errors.minRentalDays} />
+                <TextField id="maxRentalDays" label="Max. dní" type="number" min={1} max={90} value={form.maxRentalDays} onChange={(e) => set('maxRentalDays', e.target.value)} error={errors.maxRentalDays} />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField id="availableFromTime" label="Dostupné denne od" type="time" step={900} value={form.availableFromTime} onChange={(e) => set('availableFromTime', e.target.value)} error={errors.availableFromTime} />
-                <TextField id="availableToTime" label="Dostupné denne do" type="time" step={900} value={form.availableToTime} onChange={(e) => set('availableToTime', e.target.value)} error={errors.availableToTime} />
+            )}
+            {hourly && (
+              <div className="grid grid-cols-2 gap-3">
+                <TextField id="minRentalHours" label="Min. hodín" type="number" min={1} max={24} value={form.minRentalHours} onChange={(e) => set('minRentalHours', e.target.value)} error={errors.minRentalHours} />
+                <TextField id="maxRentalHours" label="Max. hodín" type="number" min={1} max={24} value={form.maxRentalHours} onChange={(e) => set('maxRentalHours', e.target.value)} error={errors.maxRentalHours} />
+                <TextField id="availableFromTime" label="Denne od" type="time" step={900} value={form.availableFromTime} onChange={(e) => set('availableFromTime', e.target.value)} error={errors.availableFromTime} />
+                <TextField id="availableToTime" label="Denne do" type="time" step={900} value={form.availableToTime} onChange={(e) => set('availableToTime', e.target.value)} error={errors.availableToTime} />
               </div>
-              <p className="text-xs text-ink-3">Prenájom na hodiny je vždy v rámci jedného dňa (nemôže prechádzať cez polnoc).</p>
-            </>
-          )}
-          <TextField id="bufferHours" label="Rezerva medzi prenájmami (hodiny)" type="number" min={0} max={72} value={form.bufferHours} onChange={(e) => set('bufferHours', e.target.value)} error={errors.bufferHours} hint="Čas na kontrolu, čistenie alebo nabitie predmetu medzi dvoma prenájmami." />
-        </fieldset>
-        <div className="card p-5">
-          <PhotoUploader value={form.images} onChange={(v) => set('images', v)} label="Fotografie (1–5)" />
-          {errors.images && <p className="field-error">{errors.images}</p>}
-        </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <TextField id="availableFrom" type="date" label="Dostupné od" value={form.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} error={errors.availableFrom} />
+              <TextField id="availableTo" type="date" label="Dostupné do" value={form.availableTo} onChange={(e) => set('availableTo', e.target.value)} error={errors.availableTo} />
+            </div>
+            <TextField id="bufferHours" label="Prestávka medzi prenájmami (hodiny)" type="number" min={0} max={72} value={form.bufferHours} onChange={(e) => set('bufferHours', e.target.value)} error={errors.bufferHours} />
+            <TextField id="serialNote" label="Sériové číslo (vidíš len ty)" value={form.serialNote} onChange={(e) => set('serialNote', e.target.value)} maxLength={200} />
+          </div>
+        </details>
+
         {!isEdit && (
-          <fieldset className="card space-y-3 p-5">
-            <legend className="sr-only">Vyhlásenia majiteľa</legend>
-            <h2 className="font-bold">Pred zverejnením potvrď</h2>
-            {DECLARATIONS.map(([k, label]) => (
-              <Checkbox key={k} id={`decl-${k}`} checked={Boolean(decl[k])} onChange={(v) => setDecl((d) => ({ ...d, [k]: v }))}>{label}</Checkbox>
-            ))}
-            {errors.declarations && <p className="field-error">{errors.declarations}</p>}
-          </fieldset>
+          <div className="card p-5">
+            <Checkbox id="declarations" checked={decl} onChange={setDecl} error={errors.declarations}>{DECLARATION_TEXT}</Checkbox>
+          </div>
         )}
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         <div className="card space-y-4 p-5">
-          <h2 className="font-bold">Odhad pre nájomcu</h2>
+          <h2 className="font-bold">Kalkulačka pre nájomcu</h2>
           {estimateHourly && (
             <>
               <h3 className="text-sm font-semibold text-ink-2">Na hodiny ({hoursLabel(estimateHourly.units)})</h3>
@@ -282,12 +329,9 @@ export function ItemFormPage() {
           )}
           {!estimate && !estimateHourly && <p className="text-sm text-ink-3">Zadaj cenu a hodnotu predmetu.</p>}
           {(estimate || estimateHourly) && <ProtectionNotice />}
-          <p className="text-xs text-ink-3">
-            Zverejnením inzerátu potvrdzuješ, že dodržiavaš pravidlá ShareOn. ShareOn je sprostredkovateľská platforma a nie je stranou zmluvy o požičaní.
-            Každý prenájom je bez kaucie a s Ochranou prenájmu v cene (10 % z ceny prenájmu, 0,50 – 5 €), ktorú platí nájomca.
-          </p>
+          <p className="text-xs text-ink-3">Bez kaucie. Ochranu prenájmu (10 %, 0,50 – 5 €) platí nájomca.</p>
           <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
-            {submitting ? 'Ukladám…' : isEdit ? 'Uložiť zmeny' : 'Zverejniť predmet'}
+            {submitting ? 'Ukladám…' : isEdit ? 'Uložiť zmeny' : 'Zverejniť'}
           </button>
         </div>
       </aside>

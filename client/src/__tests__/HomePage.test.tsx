@@ -8,6 +8,7 @@ import { UiProvider } from '../context/UiContext';
 import { get } from '../api/client';
 
 vi.mock('../api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('../api/client')>()), get: vi.fn() }));
+vi.mock('../components/LazyMap', () => ({ ItemsMap: () => <div data-testid="map" />, PlaceSearch: () => null }));
 const mockGet = vi.mocked(get);
 
 const item = (n: number, extra: Partial<ItemCard> = {}): ItemCard => ({
@@ -38,7 +39,8 @@ describe('HomePage', () => {
 
   it('shows a simple hero, the items (white title, price, distance, rating) and how it works', async () => {
     mockGet.mockImplementation(async (url: string) => {
-      if (url.startsWith('/api/items?sort=newest')) {
+      if (url.startsWith('/api/items?limit=200')) return { items: [], total: 0 };
+      if (url.startsWith('/api/items?limit=8')) {
         return { items: [item(1), item(2, { dailyPriceCents: null, hourlyPriceCents: 200, hourlyRentalEnabled: true, dailyRentalEnabled: false }), item(3, { isDemo: true })], total: 3 };
       }
       throw new Error(`unexpected ${url}`);
@@ -50,6 +52,8 @@ describe('HomePage', () => {
     expect(screen.getByPlaceholderText('Čo si chceš požičať?')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Veci v okolí' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ako to funguje' })).toBeInTheDocument();
+    expect(screen.getByTestId('map')).toBeInTheDocument();
+    expect(screen.getByText('Zadaj svoju adresu a uvidíš veci najbližšie k tebe.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Prečo ShareOn' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Správa/ })).not.toBeInTheDocument(); // no forms
 
@@ -76,12 +80,12 @@ describe('HomePage', () => {
     await screen.findByTestId('rent-grid');
 
     fireEvent.click(screen.getByRole('button', { name: 'Dielňa' }));
-    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?sort=newest&limit=8&category=WORKSHOP'));
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=WORKSHOP'));
     expect(await screen.findByText('Zatiaľ tu nie sú žiadne veci. Skús inú kategóriu alebo pridaj prvú vec.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dielňa' })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Technika' }));
-    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?sort=newest&limit=8&category=ELECTRONICS'));
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=ELECTRONICS'));
     expect(screen.getByRole('button', { name: 'Dielňa' })).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(screen.getByRole('button', { name: 'Všetko' }));

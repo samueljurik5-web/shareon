@@ -47,8 +47,9 @@ export const createApp = () => {
           'style-src': ["'self'", "'unsafe-inline'"],
           // Fonts are bundled with the client (no third-party font requests).
           'font-src': ["'self'", 'data:'],
-          'img-src': ["'self'", 'data:', 'blob:'],
-          'connect-src': ["'self'"],
+          // Map tiles and address search: OpenStreetMap
+          'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+          'connect-src': ["'self'", 'https://nominatim.openstreetmap.org'],
           'object-src': ["'none'"],
           'frame-ancestors': ["'none'"],
         },

@@ -9,20 +9,25 @@ export type ReportType =
 export type ReportStatus =
   | 'OPEN' | 'UNDER_REVIEW' | 'NEEDS_MORE_INFORMATION' | 'APPROVED' | 'PARTIALLY_APPROVED' | 'REJECTED' | 'RESOLVED';
 
+export interface LatLng { lat: number; lng: number }
+
 export interface RatingShort { average: number | null; count: number }
 export interface RatingSummary extends RatingShort { distribution: Record<'1' | '2' | '3' | '4' | '5', number> }
 
 export interface Me {
   id: string; name: string; email: string; phone: string; city: string; bio: string | null; avatarUrl: string | null;
   role: 'USER' | 'ADMIN'; isActive: boolean; createdAt: string;
+  /** Own private home location (distances, delivery address) */
+  address?: string | null; latitude?: number | null; longitude?: number | null;
   rating?: RatingSummary; stats?: UserStats; unreadNotifications?: number;
 }
 export interface UserStats { completedRentals: number; successfulReturns: number; cancelledRentals: number }
 
 export interface ItemCard {
   id: string; title: string; category: Category; description: string; city: string;
-  /** Košice district (approximate location) and straight-line distance from the city centre */
-  district: string | null; distanceKm: number | null;
+  /** Košice district; public (shifted) point; distance from the viewer ('YOU') or from the Košice centre */
+  district: string | null; distanceKm: number | null; distanceFrom?: 'YOU' | 'CENTER';
+  location?: LatLng | null; pickupEnabled?: boolean; deliveryEnabled?: boolean;
   /** server estimate: a rental could start today */
   availableToday: boolean;
   /** Sample listing ("Ukážka") – shown, but cannot be booked */
@@ -39,6 +44,8 @@ export interface PriceBreakdown {
   /** rental + Ochrana prenájmu (+ platform fee). ShareOn has no deposit. */
   pricePerUnitCents: number; rentalPriceCents: number; protectionFeeCents: number;
   platformFeeCents: number; totalCents: number; currency: 'EUR';
+  /** quotes only: owner delivery by distance */
+  deliveryFeeCents?: number;
   protection: { provider: string; isDemo: boolean; available: boolean; feeCents: number; disclaimer: string };
 }
 
@@ -50,6 +57,8 @@ export interface ItemDetail extends Omit<ItemCard, 'owner' | 'rating' | 'availab
   rating: RatingSummary; isOwner: boolean;
   blockedRanges: { mode: RentalMode; start: string; end: string; startTime: string | null; endTime: string | null }[];
   estimateDaily: PriceBreakdown | null; estimateHourly: PriceBreakdown | null;
+  delivery: { feePerKmCents: number; minFeeCents: number; maxKm: number } | null;
+  ownerLocation?: { address: string | null; latitude: number | null; longitude: number | null; deliveryFeePerKmCents: number; deliveryMinFeeCents: number; deliveryMaxKm: number };
 }
 
 export interface Party { id: string; name: string; city: string; avatarUrl: string | null; phone: string | null; email: string | null }
@@ -67,8 +76,12 @@ export interface RentalPeriodFields {
 export interface RentalDetail extends RentalPeriodFields {
   id: string; status: RentalStatus; proposedStartDate: string | null; proposedEndDate: string | null;
   proposedStartTime: string | null; proposedEndTime: string | null; startAt: string; endAt: string; isOverdue: boolean;
-  message: string | null; ownerNote: string | null; handoverMethod: string;
-  price: { pricePerUnitCents: number; rentalPriceCents: number; protectionFeeCents: number; platformFeeCents: number; totalCents: number; currency: string };
+  message: string | null; ownerNote: string | null; handoverMethod: HandoverMethod;
+  delivery: { pickupAddress: string | null; pickupPoint: LatLng | null; deliveryAddress: string | null; distanceKm: number | null; feeCents: number };
+  price: {
+    pricePerUnitCents: number; rentalPriceCents: number; protectionFeeCents: number; platformFeeCents: number; totalCents: number; currency: string;
+    deliveryFeeCents?: number; listRentalPriceCents?: number | null;
+  };
   protectionMode: ProtectionMode; createdAt: string; acceptedAt: string | null; activeAt: string | null; returnedAt: string | null; completedAt: string | null; cancelledAt: string | null;
   item: { id: string; title: string; category: Category; images: { id: string; url: string }[]; replacementValueCents: number };
   renter: Party; owner: Party; contactVisible: boolean;
@@ -120,3 +133,11 @@ export interface PublicSettings {
 }
 
 export interface Notification { id: string; type: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string }
+
+export type HandoverMethod = 'PERSONAL_PICKUP' | 'OWNER_DELIVERY' | 'MEET_ELSEWHERE';
+
+export interface ChatMessage {
+  id: string; authorId: string; body: string | null; offerCents: number | null;
+  offerStatus: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | null; createdAt: string; readAt: string | null;
+}
+export interface ChatState { messages: ChatMessage[]; offerBounds: { min: number; max: number }; canOffer: boolean; canWrite: boolean }

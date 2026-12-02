@@ -14,8 +14,12 @@ import { RatingInput } from '../components/Rating';
 import { Avatar } from '../components/Avatar';
 import { SelectField, TextArea, TextField } from '../components/Field';
 import { Modal } from '../components/Modal';
+import { Chat } from '../components/Chat';
+import { PointMap } from '../components/LazyMap';
+import { formatKmShort } from '../lib/geo';
+import { MapPin } from 'lucide-react';
 import {
-  DAILY_RULE_TEXT, DAMAGE_DISCLAIMER, formatDateTime, formatDayLong, formatDuration, formatPeriod, HANDOVER_LABELS, imageUrl,
+  DAILY_RULE_TEXT, DAMAGE_DISCLAIMER, formatDateTime, formatEur, formatDayLong, formatDuration, formatPeriod, HANDOVER_LABELS, imageUrl,
   RENTAL_MODE_TITLES, RENTAL_STATUS_BADGE, RENTAL_STATUS_LABELS, REPORT_FORM_TYPES, REPORT_STATUS_LABELS, REPORT_TYPE_LABELS, REPORT_WINDOW_TEXT,
 } from '../lib/format';
 import type { RentalMode } from '../api/types';
@@ -132,6 +136,10 @@ export function RequestDetailPage() {
             {r.ownerNote && !r.proposedStartDate && (<><div className="label mt-3">Poznámka majiteľa</div><p className="text-ink-2">{r.ownerNote}</p></>)}
           </div>
         </div>
+
+        <HandoverInfo r={r} />
+
+        {r.viewerRole && <Chat rentalId={r.id} otherName={other.name.split(' ')[0]} onPriceChange={reload} />}
 
         {/* Actions */}
         {(can('ACCEPT') || can('REJECT') || can('CANCEL') || can('COMPLETE') || can('PROPOSE_DATES')) && (
@@ -466,5 +474,29 @@ function ItemReviewForm({ rentalId, onDone }: { rentalId: string; onDone: () => 
       <TextArea id="i-comment" label="Komentár" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
       <button className="btn btn-primary" disabled={busy || !fields.every(([k]) => vals[k])}>Odoslať hodnotenie</button>
     </form>
+  );
+}
+
+/** Where the item changes hands: pick-up address (after acceptance) or delivery address + fee. */
+function HandoverInfo({ r }: { r: RentalDetail }) {
+  const d = r.delivery;
+  const delivery = r.handoverMethod === 'OWNER_DELIVERY';
+  return (
+    <section className="card space-y-3 p-4 text-sm">
+      <div className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-neon-blue" aria-hidden />{delivery ? 'Doručenie majiteľom' : 'Osobné vyzdvihnutie'}</div>
+      {delivery ? (
+        <p className="text-ink-2">
+          Kam: <span className="font-semibold text-ink">{d.deliveryAddress ?? '—'}</span>
+          {d.distanceKm != null && <> · cca {formatKmShort(d.distanceKm)}</>} · poplatok <span className="font-semibold text-ink">{formatEur(d.feeCents)}</span>
+        </p>
+      ) : d.pickupAddress || d.pickupPoint ? (
+        <>
+          <p className="text-ink-2">Adresa: <span className="font-semibold text-ink">{d.pickupAddress ?? 'podľa mapy'}</span></p>
+          {d.pickupPoint && <PointMap point={d.pickupPoint} className="h-40" />}
+        </>
+      ) : (
+        <p className="text-ink-3">Presnú adresu uvidíš po prijatí žiadosti.</p>
+      )}
+    </section>
   );
 }

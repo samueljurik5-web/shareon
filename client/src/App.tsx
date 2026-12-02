@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { RequireAdmin, RequireAuth } from './components/Guards';
 import { HomePage } from './pages/HomePage';
 import { SearchPage } from './pages/SearchPage';
+import { MapPage } from './pages/MapPage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { ItemFormPage } from './pages/ItemFormPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
@@ -28,6 +29,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/search" element={<SearchPage />} />
+        <Route path="/mapa" element={<MapPage />} />
         <Route path="/items/new" element={<RequireAuth><ItemFormPage /></RequireAuth>} />
         <Route path="/items/:id" element={<ItemDetailPage />} />
         <Route path="/items/:id/edit" element={<RequireAuth><ItemFormPage /></RequireAuth>} />

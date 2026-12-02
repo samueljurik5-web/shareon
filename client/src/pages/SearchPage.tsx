@@ -9,6 +9,8 @@ import { CardSkeletons, EmptyState, ErrorState } from '../components/States';
 import { useAsync } from '../lib/useAsync';
 import { track } from '../lib/track';
 import { CONDITION_LABELS, EMPTY } from '../lib/format';
+import { LocationBar } from '../components/LocationBar';
+import { locationQuery, useMyLocation } from '../lib/geo';
 
 const FILTER_KEYS = ['q', 'category', 'city', 'mode', 'minPrice', 'maxPrice', 'condition', 'from', 'to', 'sort'];
 
@@ -16,7 +18,9 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const [showFilters, setShowFilters] = useState(false);
   const qs = params.toString();
-  const { data, loading, error, reload } = useAsync(() => get<{ items: ItemCard[]; total: number }>(`/api/items?limit=48&${qs}`), [qs]);
+  const { location } = useMyLocation();
+  const locQ = locationQuery(location);
+  const { data, loading, error, reload } = useAsync(() => get<{ items: ItemCard[]; total: number }>(`/api/items?limit=48&${qs}${locQ}`), [qs, locQ]);
   useEffect(() => track('view_search'), []);
 
   const set = (key: string, value: string) => {
@@ -41,6 +45,7 @@ export function SearchPage() {
           {activeCount > 0 && <span className="badge badge-info">{activeCount}</span>}
         </button>
       </div>
+      <LocationBar />
       <CategoryChips value={(params.get('category') as Category) ?? ''} onChange={(c) => set('category', c)} />
 
       {showFilters && (
@@ -79,7 +84,8 @@ export function SearchPage() {
           </div>
           <div>
             <label className="label" htmlFor="f-sort">Zoradiť</label>
-            <select id="f-sort" className="input" value={params.get('sort') ?? 'newest'} onChange={(e) => set('sort', e.target.value)}>
+            <select id="f-sort" className="input" value={params.get('sort') ?? (location ? 'distance' : 'newest')} onChange={(e) => set('sort', e.target.value)}>
+              {location && <option value="distance">Najbližšie</option>}
               <option value="newest">Najnovšie</option>
               <option value="price_asc">Najnižšia cena</option>
               <option value="price_desc">Najvyššia cena</option>

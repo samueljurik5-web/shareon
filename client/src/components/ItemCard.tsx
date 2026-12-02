@@ -89,10 +89,10 @@ export function ItemCard({ item, index = 0, featured = false, className = '' }: 
         )}
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-ink-3">
           {item.distanceKm != null ? (
-            <span className="inline-flex items-center gap-1" title={`Orientačná vzdialenosť od centra Košíc${item.district ? ` (${item.district})` : ''}`}>
+            <span className="inline-flex items-center gap-1" title={item.distanceFrom === 'YOU' ? 'Približná vzdialenosť od tvojej adresy' : 'Približná vzdialenosť od centra Košíc'}>
               <MapPin className="h-3 w-3" aria-hidden />
               {formatKm(item.distanceKm)}
-              <span className="sr-only"> od centra Košíc</span>
+              <span className={item.distanceFrom === 'YOU' ? '' : 'sr-only'}>{item.distanceFrom === 'YOU' ? ' od teba' : ' od centra Košíc'}</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{item.city}</span>

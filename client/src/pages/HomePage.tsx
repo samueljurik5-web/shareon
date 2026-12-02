@@ -1,4 +1,4 @@
-import { ArrowRight, Bike, Hammer, LayoutGrid, Laptop, PackagePlus, Search, Sofa, Sparkles, Sprout, Tent, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bike, Map as MapIcon, Hammer, LayoutGrid, Laptop, PackagePlus, Search, Sofa, Sparkles, Sprout, Tent, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { get } from '../api/client';
@@ -8,6 +8,9 @@ import { CardSkeletons, EmptyState, ErrorState } from '../components/States';
 import { useAsync } from '../lib/useAsync';
 import { HOW_STEPS } from '../lib/content';
 import { track } from '../lib/track';
+import { ItemsMap } from '../components/LazyMap';
+import { LocationBar } from '../components/LocationBar';
+import { locationQuery, useMyLocation } from '../lib/geo';
 
 type ListRes = { items: Item[]; total: number };
 
@@ -38,7 +41,10 @@ export function HomePage() {
   const selected = raw.split(',').filter(Boolean) as Category[];
   const categoryQuery = selected.length ? `&category=${selected.join(',')}` : '';
 
-  const main = useAsync(() => get<ListRes>(`/api/items?sort=newest&limit=${MAIN_LIMIT}${categoryQuery}`), [raw]);
+  const { location } = useMyLocation();
+  const locQ = locationQuery(location);
+  const main = useAsync(() => get<ListRes>(`/api/items?limit=${MAIN_LIMIT}${categoryQuery}${locQ}`), [raw, locQ]);
+  const mapItems = useAsync(() => get<ListRes>(`/api/items?limit=200${locQ}`), [locQ]);
 
   const select = (categories: Category[]) =>
     setParams(categories.length ? { category: categories.join(',') } : {}, { replace: true, preventScrollReset: true });
@@ -89,9 +95,19 @@ export function HomePage() {
         </div>
       </section>
 
+      <section className="space-y-3" aria-label="Mapa vecí">
+        <LocationBar />
+        <div className="relative">
+          <ItemsMap items={mapItems.data?.items ?? []} me={location} interactive={false} className="h-40 sm:h-52" onOpen={() => navigate('/mapa')} />
+          <span className="pointer-events-none absolute bottom-3 right-3 z-[600] inline-flex items-center gap-1.5 rounded-full bg-night/85 px-3 py-1.5 text-sm font-semibold backdrop-blur">
+            <MapIcon className="h-4 w-4 text-neon-blue" aria-hidden />Otvoriť mapu
+          </span>
+        </div>
+      </section>
+
       <section id="veci" className="scroll-mt-20 space-y-4" aria-labelledby="rent-heading">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="rent-heading" className="text-xl font-extrabold tracking-tight sm:text-2xl">Veci v okolí</h2>
+          <h2 id="rent-heading" className="text-xl font-extrabold tracking-tight sm:text-2xl">{location ? 'Najbližšie k tebe' : 'Veci v okolí'}</h2>
           {items.length > 0 && (
             <Link to={`/search${selected.length ? `?category=${selected.join(',')}` : ''}`} className="shrink-0 text-sm font-semibold text-neon-blue hover:underline">
               Zobraziť všetko

@@ -11,6 +11,10 @@ export interface PriceBreakdownProps {
   protectionFeeCents: number;
   platformFeeCents: number;
   totalCents: number;
+  /** owner delivery (by distance) */
+  deliveryFeeCents?: number;
+  /** price before an accepted offer */
+  listRentalPriceCents?: number | null;
   /** Show the "payments are simulated" note (checkout and reservation) */
   showPaymentNote?: boolean;
 }
@@ -26,7 +30,7 @@ export function PriceBreakdown(p: PriceBreakdownProps) {
       <div className="card-elevated p-4">
         <Row
           label="Cena prenájmu"
-          hint={`${unitsText(p.rentalMode, p.units)} ${unit} × ${formatEur(p.pricePerUnitCents)}`}
+          hint={p.listRentalPriceCents ? `dohodnutá cena (pôvodne ${formatEur(p.listRentalPriceCents)})` : `${unitsText(p.rentalMode, p.units)} ${unit} × ${formatEur(p.pricePerUnitCents)}`}
           value={formatEur(p.rentalPriceCents)}
         />
         <Row
@@ -35,6 +39,7 @@ export function PriceBreakdown(p: PriceBreakdownProps) {
           hint={PROTECTION_HINT}
         />
         {p.platformFeeCents > 0 && <Row label="Poplatok platformy" value={formatEur(p.platformFeeCents)} />}
+        {p.deliveryFeeCents ? <Row label="Doručenie majiteľom" value={formatEur(p.deliveryFeeCents)} /> : null}
         <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
           <span className="font-bold">Spolu</span>
           <span className="text-xl font-extrabold" data-testid="price-total">{formatEur(p.totalCents)}</span>

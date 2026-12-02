@@ -7,7 +7,7 @@ import { useAsync } from '../lib/useAsync';
 import { track } from '../lib/track';
 import {
   addDaysIso, CATEGORY_LABELS, formatKm, CONDITION_LABELS, DAILY_RULE_TEXT, daysLabel, formatDate, formatDateRangeLong, formatDayLong, formatEur,
-  formatPeriod, HANDOVER_LABELS, hoursLabel, imageUrl, priceLabels, RENTAL_MODE_LABELS, todayIso,
+  formatPeriod, hoursLabel, imageUrl, priceLabels, RENTAL_MODE_LABELS, todayIso,
 } from '../lib/format';
 import { ErrorState, Spinner } from '../components/States';
 import { PriceBreakdown } from '../components/PriceBreakdown';
@@ -16,7 +16,9 @@ import { NoDepositBadge, SafeRental } from '../components/Trust';
 import { RatingDistribution, RatingInline } from '../components/Rating';
 import { ReviewList } from '../components/ReviewList';
 import { Avatar } from '../components/Avatar';
-import { Checkbox, SelectField, TextArea } from '../components/Field';
+import { Checkbox, SelectField, TextArea, TextField } from '../components/Field';
+import { AreaMap, PlaceSearch } from '../components/LazyMap';
+import { formatKmShort, useMyLocation, type Place } from '../lib/geo';
 import { Modal } from '../components/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
@@ -99,7 +101,7 @@ export function ItemDetailPage() {
             {priceLabels(item).map((p, i) => (
               <span key={p.mode} className={i === 0 ? 'text-2xl font-extrabold text-neon-blue' : 'text-lg font-bold text-ink'}>{p.text}</span>
             ))}
-            <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden />{item.city}{item.district && ` – ${item.district}`}{item.distanceKm != null && <span className="text-ink-3">&nbsp;(cca {formatKm(item.distanceKm)} od centra)</span>}</span>
+            <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden />{item.city}{item.district && ` – ${item.district}`}{item.distanceKm != null && <span className="text-ink-3">&nbsp;(cca {formatKm(item.distanceKm)} {item.distanceFrom === 'YOU' ? 'od teba' : 'od centra'})</span>}</span>
             <RatingInline average={item.rating.average} count={item.rating.count} />
           </div>
           {!item.isOwner && !item.isDemo && (
@@ -128,6 +130,15 @@ export function ItemDetailPage() {
                   </span>
                 ))}
               </div>
+            </div>
+          )}
+          {item.location && (
+            <div className="space-y-1.5">
+              <AreaMap point={item.location} />
+              <p className="text-xs text-ink-3">
+                Približné miesto. Presnú adresu uvidíš po prijatí žiadosti.
+                {' '}{[item.pickupEnabled && 'Osobné vyzdvihnutie', item.delivery && `Doručenie do ${item.delivery.maxKm} km (${formatEur(item.delivery.feePerKmCents)}/km, min. ${formatEur(item.delivery.minFeeCents)})`].filter(Boolean).join(' · ')}
+              </p>
             </div>
           )}
           {item.isOwner && item.serialNote && <p className="text-xs text-ink-3">Identifikačná poznámka (vidíš len ty): {item.serialNote}</p>}
@@ -194,7 +205,12 @@ function RentalRequestForm({ item }: { item: ItemDetail }) {
     toTime(Math.min(toMin(item.availableToTime), Math.min(defaultStart, toMin(item.availableToTime) - item.minRentalHours * 60) + Math.max(item.minRentalHours, 2) * 60)),
   );
   const [message, setMessage] = useState('');
-  const [handover, setHandover] = useState('PERSONAL_PICKUP');
+  const canPickup = item.pickupEnabled !== false;
+  const [handover, setHandover] = useState<'PERSONAL_PICKUP' | 'OWNER_DELIVERY'>(canPickup ? 'PERSONAL_PICKUP' : 'OWNER_DELIVERY');
+  const { location } = useMyLocation();
+  const [deliveryPlace, setDeliveryPlace] = useState<Place | null>(location);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offer, setOffer] = useState('');
   const [rules, setRules] = useState(false);
   const [disclaimer, setDisclaimer] = useState(false);
   const [price, setPrice] = useState<Price | null>(null);
@@ -214,7 +230,10 @@ function RentalRequestForm({ item }: { item: ItemDetail }) {
     const t = setTimeout(async () => {
       try {
         // Price is ALWAYS calculated by the server – the client only displays it.
-        const res = await post<{ quote: { price: Price } }>('/api/pricing/quote', { itemId: item.id, ...period });
+        const res = await post<{ quote: { price: Price } }>('/api/pricing/quote', {
+          itemId: item.id, ...period, handoverMethod: handover,
+          ...(handover === 'OWNER_DELIVERY' && deliveryPlace ? { deliveryLatitude: deliveryPlace.lat, deliveryLongitude: deliveryPlace.lng } : {}),
+        });
         setPrice(res.quote.price);
         setQuoteError(null);
       } catch (e) {
@@ -226,7 +245,7 @@ function RentalRequestForm({ item }: { item: ItemDetail }) {
     }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, start, end, startTime, endTime, item.id, nonce]);
+  }, [mode, start, end, startTime, endTime, item.id, nonce, handover, deliveryPlace]);
 
 
   const submit = async (e: FormEvent) => {
@@ -237,12 +256,19 @@ function RentalRequestForm({ item }: { item: ItemDetail }) {
     const errs: Record<string, string> = {};
     if (!rules) errs.acceptRules = 'Musíš súhlasiť s pravidlami ShareOn.';
     if (!disclaimer) errs.disclaimer = 'Potvrď, že súhlasíš s pravidlami Ochrany prenájmu.';
+    if (handover === 'OWNER_DELIVERY' && !deliveryPlace) errs.deliveryAddress = 'Zadaj adresu, kam ti má majiteľ vec priniesť.';
+    const offerNum = Number(offer.replace(',', '.'));
+    if (offerOpen && offer && !(offerNum > 0)) errs.offerPrice = 'Zadaj sumu v eurách.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSubmitting(true);
     try {
       const res = await post<{ rentalRequest: { id: string } }>('/api/rental-requests', {
         itemId: item.id, ...period, message: message || null, handoverMethod: handover, acceptRules: true, acceptProtectionDisclaimer: disclaimer,
+        ...(handover === 'OWNER_DELIVERY' && deliveryPlace
+          ? { deliveryAddress: deliveryPlace.label, deliveryLatitude: deliveryPlace.lat, deliveryLongitude: deliveryPlace.lng }
+          : {}),
+        ...(offerOpen && offerNum > 0 ? { offerPrice: offerNum } : {}),
       });
       toast('Žiadosť bola odoslaná majiteľovi.');
       navigate(`/requests/${res.rentalRequest.id}`);
@@ -363,9 +389,39 @@ function RentalRequestForm({ item }: { item: ItemDetail }) {
             <Spinner label="Počítam cenu…" />
           )}
           <ProtectionNotice />
-          <SelectField id="r-handover" label="Spôsob odovzdania" value={handover} onChange={(e) => setHandover(e.target.value)}>
-            {Object.entries(HANDOVER_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </SelectField>
+          <fieldset className="space-y-2">
+            <legend className="label">Odovzdanie</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup">
+              {canPickup && (
+                <button type="button" role="radio" aria-checked={handover === 'PERSONAL_PICKUP'} onClick={() => setHandover('PERSONAL_PICKUP')}
+                  className={`rounded-2xl border p-3 text-left ${handover === 'PERSONAL_PICKUP' ? 'border-neon-blue/60 bg-neon-blue/10' : 'border-line bg-night-2'}`}>
+                  <span className="block text-sm font-bold">Vyzdvihnem si</span>
+                  <span className="text-xs text-ink-3">zadarmo{item.distanceKm != null && item.distanceFrom === 'YOU' ? ` · ${formatKmShort(item.distanceKm)}` : ''}</span>
+                </button>
+              )}
+              {item.delivery && (
+                <button type="button" role="radio" aria-checked={handover === 'OWNER_DELIVERY'} onClick={() => setHandover('OWNER_DELIVERY')}
+                  className={`rounded-2xl border p-3 text-left ${handover === 'OWNER_DELIVERY' ? 'border-neon-blue/60 bg-neon-blue/10' : 'border-line bg-night-2'}`}>
+                  <span className="block text-sm font-bold">Doneste mi ju</span>
+                  <span className="text-xs text-ink-3">{price?.deliveryFeeCents ? `+ ${formatEur(price.deliveryFeeCents)}` : `od ${formatEur(item.delivery.minFeeCents)}`}</span>
+                </button>
+              )}
+            </div>
+            {handover === 'OWNER_DELIVERY' && (
+              deliveryPlace ? (
+                <p className="text-sm text-ink-2">Kam: <span className="font-semibold text-ink">{deliveryPlace.label}</span> <button type="button" className="font-semibold text-neon-blue hover:underline" onClick={() => setDeliveryPlace(null)}>Zmeniť</button></p>
+              ) : (
+                <PlaceSearch onPick={setDeliveryPlace} placeholder="Kam doniesť, napr. Hlavná 1, Košice" />
+              )
+            )}
+            {errors.deliveryAddress && <p className="field-error">{errors.deliveryAddress}</p>}
+          </fieldset>
+          {offerOpen ? (
+            <TextField id="r-offer" label="Tvoja ponuka za celý prenájom (€)" inputMode="decimal" value={offer} onChange={(e) => setOffer(e.target.value)} error={errors.offerPrice}
+              hint="Majiteľ ju môže prijať, odmietnuť alebo navrhnúť inú cenu." />
+          ) : (
+            <button type="button" className="text-sm font-semibold text-neon-blue hover:underline" onClick={() => setOfferOpen(true)}>Navrhnúť inú cenu</button>
+          )}
           <TextArea id="r-msg" label="Správa pre majiteľa" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} placeholder="Na čo predmet potrebuješ, kedy ho vyzdvihneš…" error={errors.message} />
           <Checkbox id="r-rules" checked={rules} onChange={setRules} error={errors.acceptRules}>
             Súhlasím s <Link to="/protection" className="text-neon-blue underline">pravidlami ShareOn</Link> a zaväzujem sa predmet vrátiť včas a v rovnakom stave.
