@@ -244,9 +244,11 @@ body {
 }
 .map-pin__body::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: var(--color-card); }
 .map-pin__body img { width: 26px; height: 26px; border-radius: 999px; object-fit: cover; background: var(--color-elevated); }
+.map-pin--dot .map-pin__body { padding: 2px; border-color: var(--color-neon-blue); }
+.map-pin--dot .map-pin__body img { width: 22px; height: 22px; }
 .map-pin:hover .map-pin__body, .map-pin:focus .map-pin__body { border-color: var(--color-neon-blue); }
-.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--color-card); color: var(--color-ink); border: 1px solid var(--color-line); }
-.leaflet-popup-content { margin: 10px; }
+.map-shell .leaflet-popup-content-wrapper, .map-shell .leaflet-popup-tip { background: var(--color-card); color: var(--color-ink); border: 1px solid var(--color-line); }
+.map-shell .leaflet-popup-content { margin: 10px; }
 .map-popup { display: flex; gap: 10px; font-family: var(--font-sans); }
 .map-popup img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--color-elevated); }
 .map-popup div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

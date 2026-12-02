@@ -47,10 +47,11 @@ const meIcon = () => L.divIcon({ className: 'map-me', html: '<span></span>', ico
 const priceText = (i: ItemCard) =>
   i.dailyPriceCents ? `${formatEur(i.dailyPriceCents)}/deň` : i.hourlyPriceCents ? `${formatEur(i.hourlyPriceCents)}/h` : '';
 
-const itemIcon = (i: ItemCard) =>
+/** Photo + price pin; `compact` (small preview map) = photo dot only, so pins do not overlap. */
+const itemIcon = (i: ItemCard, compact = false) =>
   L.divIcon({
-    className: 'map-pin',
-    html: `<div class="map-pin__body"><img src="${esc(imageUrl(i.images[0]?.url))}" alt=""><span>${esc(priceText(i))}</span></div>`,
+    className: compact ? 'map-pin map-pin--dot' : 'map-pin',
+    html: `<div class="map-pin__body"><img src="${esc(imageUrl(i.images[0]?.url))}" alt="">${compact ? '' : `<span>${esc(priceText(i))}</span>`}</div>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   });
@@ -75,7 +76,7 @@ export function ItemsMap({ items, me, className = 'h-80', interactive = true, on
     for (const i of items) {
       if (!i.location) continue;
       pts.push([i.location.lat, i.location.lng]);
-      const marker = L.marker([i.location.lat, i.location.lng], { icon: itemIcon(i), keyboard: interactive, title: i.title }).addTo(layer);
+      const marker = L.marker([i.location.lat, i.location.lng], { icon: itemIcon(i, !interactive), keyboard: interactive, title: i.title }).addTo(layer);
       if (interactive) {
         const dist = i.distanceKm != null ? `${formatKmShort(i.distanceKm)} ${i.distanceFrom === 'YOU' ? 'od teba' : 'od centra'}` : '';
         const el = document.createElement('div');
