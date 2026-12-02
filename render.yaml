@@ -29,5 +29,7 @@ services:
         value: https://www.instagram.com/shareon.sk/
       - key: CLIENT_DIST_DIR
         value: ../client/dist          # Express serves the React build → one URL, no CORS
+      - key: STORAGE_PROVIDER
+        value: database               # photos in Neon – the server disk is wiped on every deploy
       - key: RATE_LIMIT_ENABLED
         value: "true"
