@@ -11,6 +11,7 @@ import { itemInclude, serializeItems } from '../services/items.js';
 import { phoneSchema } from './auth.js';
 import { uploadedImageUrl } from '../lib/validation.js';
 import { storage } from '../services/storage/index.js';
+import { latitude, longitude } from '../lib/geo.js';
 
 const router = Router();
 
@@ -21,9 +22,16 @@ const updateMeSchema = z
     city: z.string().trim().min(2, 'Zadaj mesto.').max(80),
     bio: z.string().trim().max(500, 'Popis môže mať najviac 500 znakov.').nullable(),
     avatarUrl: uploadedImageUrl.nullable(),
+    address: z.string().trim().max(200, 'Adresa je príliš dlhá.').nullable(),
+    latitude: latitude.nullable(),
+    longitude: longitude.nullable(),
   })
   .partial()
-  .strict();
+  .strict()
+  .refine((d) => (d.latitude === undefined) === (d.longitude === undefined) && (d.latitude === null) === (d.longitude === null), {
+    message: 'Neplatná poloha.',
+    path: ['location'],
+  });
 
 router.patch('/me', requireAuth, async (req, res) => {
   const user = currentUser(req);

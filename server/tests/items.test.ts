@@ -8,6 +8,8 @@ const itemPayload = () => ({
   dailyRentalEnabled: true,
   dailyPrice: 8,
   city: 'Košice',
+  latitude: 48.73,
+  longitude: 21.25,
   condition: 'GOOD',
   availableFrom: day(0),
   availableTo: day(60),

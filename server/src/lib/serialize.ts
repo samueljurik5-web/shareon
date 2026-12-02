@@ -11,6 +11,10 @@ export const privateUser = (u: User) => ({
   avatarUrl: u.avatarUrl,
   role: u.role,
   isActive: u.isActive,
+  // Own home location – only ever sent to the user themself
+  address: u.address,
+  latitude: u.latitude,
+  longitude: u.longitude,
   createdAt: u.createdAt,
 });
 

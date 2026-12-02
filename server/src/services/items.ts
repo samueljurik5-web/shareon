@@ -2,7 +2,8 @@ import type { Item, ItemImage, Prisma, User } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { itemRatingsMap, userRatingsMap } from './stats.js';
 import { BLOCKING_RENTAL_STATUSES, isAvailableToday } from './availability.js';
-import { distanceFromCenterKm } from '../lib/districts.js';
+import { KOSICE_CENTER } from '../lib/districts.js';
+import { haversineKm, itemPublicPoint, type Point } from '../lib/geo.js';
 import { addDaysToDate, todayLocal, zonedToUtc } from '../lib/time.js';
 
 export { BLOCKING_RENTAL_STATUSES };
@@ -15,7 +16,7 @@ export const itemInclude = {
 } satisfies Prisma.ItemInclude;
 
 /** Card-level serialization for lists. */
-export const serializeItems = async (items: ItemWithRelations[], viewerId?: string) => {
+export const serializeItems = async (items: ItemWithRelations[], viewerId?: string, viewer?: Point | null) => {
   const now = new Date();
   const [ownerRatings, itemRatings, favorites, reservations] = await Promise.all([
     userRatingsMap([...new Set(items.map((i) => i.ownerId))]),
@@ -48,7 +49,7 @@ export const serializeItems = async (items: ItemWithRelations[], viewerId?: stri
     hourlyRentalEnabled: i.hourlyRentalEnabled,
     city: i.city,
     district: i.district,
-    distanceKm: distanceFromCenterKm(i.district),
+    ...locationFields(i, viewer),
     isDemo: i.isDemo,
     availableToday: !i.isDemo && isAvailableToday(i, reservationsByItem.get(i.id) ?? [], now),
     condition: i.condition,
@@ -62,4 +63,21 @@ export const serializeItems = async (items: ItemWithRelations[], viewerId?: stri
     rating: itemRatings.get(i.id) ?? { average: null, count: 0 },
     isFavorite: favSet.has(i.id),
   }));
+};
+
+/** Public location of an item + distance from the viewer (or from the Košice centre when the viewer is unknown). */
+export const locationFields = (
+  i: { id: string; latitude: number | null; longitude: number | null; district: string | null; pickupEnabled: boolean; deliveryEnabled: boolean },
+  viewer?: Point | null,
+) => {
+  const point = itemPublicPoint(i);
+  const from = viewer ?? KOSICE_CENTER;
+  const distanceKm = point ? Math.round(haversineKm(from, point) * 10) / 10 : null;
+  return {
+    location: point,
+    distanceKm,
+    distanceFrom: (viewer ? 'YOU' : 'CENTER') as 'YOU' | 'CENTER',
+    pickupEnabled: i.pickupEnabled,
+    deliveryEnabled: i.deliveryEnabled,
+  };
 };

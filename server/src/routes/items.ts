@@ -10,14 +10,15 @@ import { dateOnly, euroAmount, itemImageUrl, PLACEHOLDER_IMAGE } from '../lib/va
 import { parseDateOnly, toDateOnlyString } from '../lib/dates.js';
 import { toCents } from '../lib/money.js';
 import { storage } from '../services/storage/index.js';
-import { BLOCKING_RENTAL_STATUSES, itemInclude, serializeItems } from '../services/items.js';
+import { BLOCKING_RENTAL_STATUSES, itemInclude, locationFields, serializeItems } from '../services/items.js';
 import { itemRatingSummary, userRatingSummary } from '../services/stats.js';
 import { CATEGORIES, getSettings } from '../services/settings.js';
 import { calculatePriceForDays, calculateRentalPrice } from '../services/pricing.js';
 import { addDaysToDate, zonedToUtc } from '../lib/time.js';
 import { publicUser } from '../lib/serialize.js';
 import { notifyAdmins } from '../services/notifications.js';
-import { DISTRICT_NAMES, distanceFromCenterKm } from '../lib/districts.js';
+import { DISTRICT_NAMES } from '../lib/districts.js';
+import { latitude, longitude, pointOf, type Point } from '../lib/geo.js';
 import { logSearch, trackEvent } from '../services/events.js';
 
 const router = Router();
@@ -87,6 +88,20 @@ const assertRentalSettings = (r: RentalSettings) => {
 
 const centsOrNull = (v: number | null | undefined) => (v == null ? null : toCents(v));
 
+interface HandoverSettings {
+  pickupEnabled: boolean;
+  deliveryEnabled: boolean;
+  deliveryFeePerKmCents: number;
+  deliveryMinFeeCents: number;
+  deliveryMaxKm: number;
+}
+
+const assertHandoverSettings = (h: HandoverSettings) => {
+  if (!h.pickupEnabled && !h.deliveryEnabled) {
+    throw badRequest('Vyber aspoň jeden spôsob odovzdania.', [{ path: 'handover', message: 'Vyber osobné vyzdvihnutie, doručenie alebo oboje.' }]);
+  }
+};
+
 const mustBeTrue = (message: string) => z.literal(true, { errorMap: () => ({ message }) });
 
 const itemBase = z.object({
@@ -116,6 +131,15 @@ const itemBase = z.object({
   availableTo: dateOnly,
   replacementValue: euroAmount('Hodnota predmetu', 20000).refine((v) => v >= 1, 'Zadaj odhadovanú hodnotu predmetu.'),
   serialNote: z.string().trim().max(200, 'Poznámka je príliš dlhá.').optional().nullable(),
+  // Pick-up location: exact point (private) + optional address text shown to the renter after acceptance.
+  address: z.string().trim().max(200, 'Adresa je príliš dlhá.').nullable().optional(),
+  latitude: latitude.nullable().optional(),
+  longitude: longitude.nullable().optional(),
+  pickupEnabled: z.boolean().optional(),
+  deliveryEnabled: z.boolean().optional(),
+  deliveryFeePerKm: euroAmount('Cena doručenia za km', 10).optional(),
+  deliveryMinFee: euroAmount('Minimálna cena doručenia', 100).optional(),
+  deliveryMaxKm: intRange('Maximálna vzdialenosť doručenia', 1, 100).optional(),
   protectionEligible: z.boolean().optional(),
   images: z
     .array(itemImageUrl, { required_error: 'Pridaj aspoň 1 fotografiu.' })
@@ -134,6 +158,10 @@ const createSchema = itemBase
       },
       { required_error: 'Potvrď všetky vyhlásenia pred zverejnením.' },
     ),
+  })
+  .refine((d) => (d.latitude != null && d.longitude != null) || d.district, {
+    message: 'Označ na mape, kde si vec vyzdvihnúť.',
+    path: ['location'],
   })
   .refine((d) => d.availableTo >= d.availableFrom, {
     message: 'Dátum „dostupné do“ musí byť po dátume „dostupné od“.',
@@ -170,8 +198,11 @@ const listQuery = z.object({
   mode: z.enum(['DAILY', 'HOURLY']).optional(),
   ownerId: z.string().max(64).optional(),
   favorites: z.enum(['true', 'false']).optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'rating', 'popular']).default('newest'),
-  limit: z.coerce.number().int().min(1).max(60).default(24),
+  sort: z.enum(['newest', 'distance', 'price_asc', 'price_desc', 'rating', 'popular']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(24),
+  // Viewer location (browser or entered address) – distances and "nearest first".
+  lat: latitude.optional(),
+  lng: longitude.optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
 
@@ -212,20 +243,28 @@ router.get('/', optionalAuth, async (req, res) => {
     orderBy: { createdAt: 'desc' },
     take: 300,
   });
-  let items = await serializeItems(candidates, req.user?.id);
+  const viewer: Point | null =
+    q.lat != null && q.lng != null
+      ? { lat: q.lat, lng: q.lng }
+      : req.user
+        ? pointOf((await prisma.user.findUnique({ where: { id: req.user.id }, select: { latitude: true, longitude: true } })) ?? { latitude: null, longitude: null })
+        : null;
+  const sort = q.sort ?? (viewer ? 'distance' : 'newest');
+  let items = await serializeItems(candidates, req.user?.id, viewer);
   // Price filters/sorting: daily price when offered (or the price in the chosen mode).
   const priceOf = (i: (typeof items)[number]) =>
     q.mode === 'HOURLY' ? (i.hourlyPriceCents ?? 0) : (i.dailyPriceCents ?? i.hourlyPriceCents ?? 0);
   if (q.minPrice != null) items = items.filter((i) => priceOf(i) >= toCents(q.minPrice!));
   if (q.maxPrice != null) items = items.filter((i) => priceOf(i) <= toCents(q.maxPrice!));
-  if (q.sort === 'price_asc') items.sort((a, b) => priceOf(a) - priceOf(b));
-  if (q.sort === 'price_desc') items.sort((a, b) => priceOf(b) - priceOf(a));
-  if (q.sort === 'rating')
+  if (sort === 'distance') items.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+  if (sort === 'price_asc') items.sort((a, b) => priceOf(a) - priceOf(b));
+  if (sort === 'price_desc') items.sort((a, b) => priceOf(b) - priceOf(a));
+  if (sort === 'rating')
     items.sort(
       (a, b) =>
         (b.rating.average ?? b.owner.rating.average ?? 0) - (a.rating.average ?? a.owner.rating.average ?? 0),
     );
-  if (q.sort === 'popular') {
+  if (sort === 'popular') {
     // Most rented first (accepted or later), newest as tie-break – candidates are already newest-first.
     const counts = await prisma.rentalRequest.groupBy({
       by: ['itemId'],
@@ -240,7 +279,7 @@ router.get('/', optionalAuth, async (req, res) => {
   const total = items.length;
   if (q.q && q.page === 1) await logSearch(q.q, q.category, total);
   const start = (q.page - 1) * q.limit;
-  res.json({ items: items.slice(start, start + q.limit), total, page: q.page, limit: q.limit });
+  res.json({ items: items.slice(start, start + q.limit), total, page: q.page, limit: q.limit, sort, viewerLocated: Boolean(viewer) });
 });
 
 router.get('/:id', optionalAuth, async (req, res) => {
@@ -289,7 +328,14 @@ router.get('/:id', optionalAuth, async (req, res) => {
       bufferHours: item.bufferHours,
       city: item.city,
       district: item.district,
-      distanceKm: distanceFromCenterKm(item.district),
+      ...locationFields(item, req.user ? pointOf((await prisma.user.findUnique({ where: { id: req.user.id }, select: { latitude: true, longitude: true } }))!) : null),
+      delivery: item.deliveryEnabled
+        ? { feePerKmCents: item.deliveryFeePerKmCents, minFeeCents: item.deliveryMinFeeCents, maxKm: item.deliveryMaxKm }
+        : null,
+      // Exact pick-up point only for the owner/admin; renters get the address after acceptance.
+      ownerLocation: isOwner || isAdmin
+        ? { address: item.address, latitude: item.latitude, longitude: item.longitude, deliveryFeePerKmCents: item.deliveryFeePerKmCents, deliveryMinFeeCents: item.deliveryMinFeeCents, deliveryMaxKm: item.deliveryMaxKm }
+        : undefined,
       isDemo: item.isDemo,
       condition: item.condition,
       availableFrom: toDateOnlyString(item.availableFrom),
@@ -335,6 +381,14 @@ router.post('/', requireAuth, async (req, res) => {
     bufferHours: data.bufferHours ?? 0,
   };
   assertRentalSettings(rental);
+  const handover = {
+    pickupEnabled: data.pickupEnabled ?? true,
+    deliveryEnabled: data.deliveryEnabled ?? false,
+    deliveryFeePerKmCents: data.deliveryFeePerKm != null ? toCents(data.deliveryFeePerKm) : 50,
+    deliveryMinFeeCents: data.deliveryMinFee != null ? toCents(data.deliveryMinFee) : 200,
+    deliveryMaxKm: data.deliveryMaxKm ?? 10,
+  };
+  assertHandoverSettings(handover);
   await assertImagesExist(data.images);
   const item = await prisma.item.create({
     data: {
@@ -345,6 +399,10 @@ router.post('/', requireAuth, async (req, res) => {
       ...rental,
       city: data.city,
       district: data.district ?? null,
+      address: data.address ?? null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      ...handover,
       condition: data.condition,
       availableFrom: parseDateOnly(data.availableFrom),
       availableTo: parseDateOnly(data.availableTo),
@@ -391,6 +449,15 @@ router.patch('/:id', requireAuth, async (req, res) => {
     bufferHours: data.bufferHours ?? item.bufferHours,
   };
   assertRentalSettings(rentalSettings);
+  const handover = {
+    pickupEnabled: data.pickupEnabled ?? item.pickupEnabled,
+    deliveryEnabled: data.deliveryEnabled ?? item.deliveryEnabled,
+    deliveryFeePerKmCents: data.deliveryFeePerKm != null ? toCents(data.deliveryFeePerKm) : item.deliveryFeePerKmCents,
+    deliveryMinFeeCents: data.deliveryMinFee != null ? toCents(data.deliveryMinFee) : item.deliveryMinFeeCents,
+    deliveryMaxKm: data.deliveryMaxKm ?? item.deliveryMaxKm,
+  };
+  assertHandoverSettings(handover);
+  if ((data.latitude === null) !== (data.longitude === null)) throw badRequest('Neplatná poloha.');
 
   await prisma.$transaction(async (tx) => {
     await tx.item.update({
@@ -402,6 +469,10 @@ router.patch('/:id', requireAuth, async (req, res) => {
         ...rentalSettings,
         city: data.city,
         district: data.district,
+        address: data.address,
+        latitude: data.latitude,
+        longitude: data.longitude,
+        ...handover,
         condition: data.condition,
         availableFrom: from,
         availableTo: to,

@@ -141,6 +141,10 @@ model User {
   isDemo       Boolean  @default(false)
   /// When the user accepted the terms and acknowledged the privacy notice (registration)
   termsAcceptedAt DateTime?
+  /// Private home location (search distance, delivery) – never shown to other users
+  address      String?
+  latitude     Float?
+  longitude    Float?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -162,6 +166,7 @@ model User {
   feedback        Feedback[]
   waitlist        WaitlistSignup[]
   demandRequests  DemandRequest[]
+  messages        Message[]
 
   @@index([role])
   @@index([city])
@@ -191,6 +196,16 @@ model Item {
   city                   String
   /// Optional Košice city district (see src/lib/districts.ts) – approximate location, never an address
   district               String?
+  /// Exact pick-up location (private). Public map/distance use a rounded, shifted point (see lib/geo.ts).
+  address                String?
+  latitude               Float?
+  longitude              Float?
+  /// Handover options offered by the owner
+  pickupEnabled          Boolean       @default(true)
+  deliveryEnabled        Boolean       @default(false)
+  deliveryFeePerKmCents  Int           @default(50)
+  deliveryMinFeeCents    Int           @default(200)
+  deliveryMaxKm          Int           @default(10)
   condition              ItemCondition
   availableFrom          DateTime      @db.Date
   availableTo            DateTime      @db.Date
@@ -258,6 +273,14 @@ model RentalRequest {
   durationDays    Int?
   message         String?
   handoverMethod  HandoverMethod
+  /// OWNER_DELIVERY: where to bring the item (private to the parties) and the fee by distance
+  deliveryAddress    String?
+  deliveryLatitude   Float?
+  deliveryLongitude  Float?
+  deliveryDistanceKm Float?
+  deliveryFeeCents   Int            @default(0)
+  /// List price before an accepted price offer (null = no offer accepted)
+  listRentalPriceCents Int?
   status          RentalStatus   @default(PENDING)
 
   // Server-calculated price snapshot (cents)
@@ -304,6 +327,7 @@ model RentalRequest {
   deposit          Deposit?
   handoverRecords  HandoverRecord[]
   reports          DamageReport[]
+  messages         Message[]
 
   @@index([itemId, status])
   @@index([renterId, status])
@@ -684,4 +708,28 @@ model SurveyResponse {
   createdAt      DateTime @default(now())
 
   @@index([createdAt])
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+/// Chat between renter and owner of one rental request; a message can carry a price offer (rental price, cents).
+model Message {
+  id              String       @id @default(cuid())
+  rentalRequestId String
+  authorId        String
+  body            String?
+  offerCents      Int?
+  offerStatus     OfferStatus?
+  readAt          DateTime?
+  createdAt       DateTime     @default(now())
+
+  rentalRequest RentalRequest @relation(fields: [rentalRequestId], references: [id], onDelete: Cascade)
+  author        User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([rentalRequestId, createdAt])
 }

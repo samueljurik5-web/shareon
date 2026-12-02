@@ -23,6 +23,8 @@ import { publicUser } from '../lib/serialize.js';
 import { PAYMENTS_SIMULATED_SK, PROTECTION_NOTICE_SK } from '../services/protection/index.js';
 import { trackEvent } from '../services/events.js';
 import { toDateOnlyString } from '../lib/dates.js';
+import { latitude, longitude } from '../lib/geo.js';
+import { listMessages, respondToOffer, sendMessage } from '../services/messages.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -37,6 +39,10 @@ const createSchema = z
     ...rentalPeriodFields,
     message: z.string().trim().max(1000, 'Správa je príliš dlhá.').optional().nullable(),
     handoverMethod,
+    deliveryAddress: z.string().trim().max(200, 'Adresa je príliš dlhá.').optional().nullable(),
+    deliveryLatitude: latitude.optional().nullable(),
+    deliveryLongitude: longitude.optional().nullable(),
+    offerPrice: euroAmount('Navrhovaná cena', 10000).optional().nullable(),
     acceptRules: z.literal(true, { errorMap: () => ({ message: 'Musíš súhlasiť s pravidlami ShareOn.' }) }),
     acceptProtectionDisclaimer: z.boolean().optional(),
   })
@@ -125,13 +131,24 @@ router.get('/:id', async (req, res) => {
       message: full.message,
       ownerNote: full.ownerNote,
       handoverMethod: full.handoverMethod,
+      delivery: {
+        // Exact places are shared only after acceptance (like phone and e-mail).
+        pickupAddress: showContact ? full.item.address : null,
+        pickupPoint: showContact && full.item.latitude != null ? { lat: full.item.latitude, lng: full.item.longitude } : null,
+        deliveryAddress: full.deliveryAddress,
+        distanceKm: full.deliveryDistanceKm,
+        feeCents: full.deliveryFeeCents,
+      },
       price: {
         pricePerUnitCents: full.pricePerUnitCents,
         rentalPriceCents: full.rentalPriceCents,
         protectionFeeCents: full.protectionFeeCents,
         platformFeeCents: full.platformFeeCents,
+        deliveryFeeCents: full.deliveryFeeCents,
+        /** Price before an accepted offer (null = list price applies) */
+        listRentalPriceCents: full.listRentalPriceCents,
         // No deposit in ShareOn – legacy rentals that stored one are shown without it.
-        totalCents: full.rentalPriceCents + full.protectionFeeCents + full.platformFeeCents,
+        totalCents: full.rentalPriceCents + full.protectionFeeCents + full.platformFeeCents + full.deliveryFeeCents,
         currency: full.currency,
       },
       protectionMode: full.protectionMode,
@@ -248,6 +265,33 @@ router.post('/:id/dispute', async (req, res) => {
     contactNote: data.contactNote,
   });
   res.status(201).json({ report: { id: report.id, status: report.status } });
+});
+
+// Chat + price offers
+const messageSchema = z
+  .object({
+    body: z.string().trim().max(1000, 'Správa je príliš dlhá.').optional().nullable(),
+    offerPrice: euroAmount('Navrhovaná cena', 10000).optional().nullable(),
+  })
+  .strict();
+
+router.get('/:id/messages', async (req, res) => {
+  res.json(await listMessages(currentUser(req), param(req, 'id')));
+});
+
+router.post('/:id/messages', async (req, res) => {
+  const data = parseBody(messageSchema, req);
+  const message = await sendMessage(currentUser(req), param(req, 'id'), {
+    body: data.body,
+    offerCents: data.offerPrice != null ? toCents(data.offerPrice) : null,
+  });
+  res.status(201).json({ message });
+});
+
+router.post('/:id/messages/:messageId/offer', async (req, res) => {
+  const { action } = parseBody(z.object({ action: z.enum(['ACCEPT', 'DECLINE', 'WITHDRAW']) }), req);
+  const rental = await respondToOffer(currentUser(req), param(req, 'id'), param(req, 'messageId'), action);
+  res.json({ rentalRequest: { id: rental.id, rentalPriceCents: rental.rentalPriceCents, totalCents: rental.totalCents } });
 });
 
 export default router;

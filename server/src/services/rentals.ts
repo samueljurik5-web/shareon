@@ -12,6 +12,9 @@ import { checkItemAvailability, resolvePeriod } from './availability.js';
 import type { ResolvedPeriod } from './availability.js';
 import { describePeriod } from './periodText.js';
 import { isWithinReportWindow } from './reportWindow.js';
+import { deliveryFeeCents, itemPublicPoint, pointOf, roadKm, type Point } from '../lib/geo.js';
+import { toCents } from '../lib/money.js';
+import { createOffer } from './messages.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -47,7 +50,7 @@ export const periodOfRental = (r: Pick<RentalRequest, 'rentalMode' | 'startDate'
   });
 
 /** DB fields describing the period + server-calculated price snapshot. */
-const periodAndPriceData = (period: ResolvedPeriod, price: PriceBreakdown, withProtection: boolean) => {
+const periodAndPriceData = (period: ResolvedPeriod, price: PriceBreakdown, withProtection: boolean, deliveryFee = 0) => {
   const protectionFeeCents = withProtection ? price.protectionFeeCents : 0;
   return {
     rentalMode: period.mode,
@@ -65,7 +68,7 @@ const periodAndPriceData = (period: ResolvedPeriod, price: PriceBreakdown, withP
     // ShareOn has no deposit – the legacy columns are always 0 for new rentals.
     depositCents: 0,
     platformFeeCents: price.platformFeeCents,
-    totalCents: price.totalCents - (price.protectionFeeCents - protectionFeeCents),
+    totalCents: price.totalCents - (price.protectionFeeCents - protectionFeeCents) + deliveryFee,
     refundableCents: 0,
   };
 };
@@ -114,6 +117,39 @@ export const quoteRental = async (
   return { period, price };
 };
 
+export interface DeliveryQuote {
+  method: HandoverMethod;
+  distanceKm: number | null;
+  feeCents: number;
+}
+
+/**
+ * Handover option chosen by the renter, checked against what the owner offers.
+ * OWNER_DELIVERY: fee from the road distance between the pick-up point and the delivery point.
+ */
+export const quoteDelivery = (
+  item: Item,
+  method: HandoverMethod,
+  to: Point | null,
+  opts: { estimate?: boolean } = {},
+): DeliveryQuote => {
+  if (method === 'OWNER_DELIVERY') {
+    if (!item.deliveryEnabled) throw badRequest('Majiteľ túto vec nedoručuje – vyber osobné vyzdvihnutie.');
+    if (!to && opts.estimate) return { method, distanceKm: null, feeCents: item.deliveryMinFeeCents };
+    if (!to) throw badRequest('Zadaj adresu, kam ti má majiteľ vec priniesť.', [{ path: 'deliveryAddress', message: 'Zadaj adresu doručenia.' }]);
+    const from = pointOf(item) ?? itemPublicPoint(item);
+    const km = from ? roadKm(from, to!) : null;
+    if (km != null && km > item.deliveryMaxKm) {
+      throw badRequest(`Majiteľ doručuje najviac ${item.deliveryMaxKm} km – tvoja adresa je približne ${km.toLocaleString('sk-SK')} km ďaleko.`, [
+        { path: 'deliveryAddress', message: `Doručenie je možné do ${item.deliveryMaxKm} km.` },
+      ]);
+    }
+    return { method, distanceKm: km, feeCents: km != null ? deliveryFeeCents(item, km) : item.deliveryMinFeeCents };
+  }
+  if (!item.pickupEnabled) throw badRequest('Majiteľ vec len doručuje – vyber doručenie.');
+  return { method, distanceKm: null, feeCents: 0 };
+};
+
 export interface CreateRentalInput {
   itemId: string;
   rentalMode: RentalMode;
@@ -123,6 +159,11 @@ export interface CreateRentalInput {
   endTime?: string | null;
   message?: string | null;
   handoverMethod: HandoverMethod;
+  deliveryAddress?: string | null;
+  deliveryLatitude?: number | null;
+  deliveryLongitude?: number | null;
+  /** Optional price offer for the whole rental (EUR) – sent to the owner as the first chat message */
+  offerPrice?: number | null;
   acceptRules: true;
   acceptProtectionDisclaimer?: boolean;
 }
@@ -139,6 +180,9 @@ export const createRentalRequest = async (renter: User, input: CreateRentalInput
 
   // Everything (availability, duration, price, fees) is recalculated here – client values are ignored.
   const { period, price } = await quoteRental(item, input, renter.id);
+  const deliveryPoint =
+    input.deliveryLatitude != null && input.deliveryLongitude != null ? { lat: input.deliveryLatitude, lng: input.deliveryLongitude } : null;
+  const delivery = quoteDelivery(item, input.handoverMethod, deliveryPoint);
 
   const duplicate = await prisma.rentalRequest.count({
     where: { itemId: item.id, renterId: renter.id, status: 'PENDING' },
@@ -155,9 +199,14 @@ export const createRentalRequest = async (renter: User, input: CreateRentalInput
         itemId: item.id,
         renterId: renter.id,
         ownerId: item.ownerId,
-        ...periodAndPriceData(period, price, true),
+        ...periodAndPriceData(period, price, true, delivery.feeCents),
         message: input.message ?? null,
         handoverMethod: input.handoverMethod,
+        deliveryAddress: delivery.method === 'OWNER_DELIVERY' ? (input.deliveryAddress ?? null) : null,
+        deliveryLatitude: delivery.method === 'OWNER_DELIVERY' ? deliveryPoint!.lat : null,
+        deliveryLongitude: delivery.method === 'OWNER_DELIVERY' ? deliveryPoint!.lng : null,
+        deliveryDistanceKm: delivery.distanceKm,
+        deliveryFeeCents: delivery.feeCents,
         protectionMode: 'PROTECTION_FEE',
         rulesAcceptedAt: new Date(),
         protectionDisclaimerAcceptedAt: input.acceptProtectionDisclaimer ? new Date() : null,
@@ -170,6 +219,7 @@ export const createRentalRequest = async (renter: User, input: CreateRentalInput
       replacementValueCents: item.replacementValueCents,
       price,
     });
+    if (input.offerPrice != null) await createOffer(tx, created, renter.id, toCents(input.offerPrice));
     await notify(
       item.ownerId,
       {
@@ -347,7 +397,9 @@ export const changeRentalStatus = async (user: User, rentalId: string, input: Re
           status: 'ACCEPTED',
           acceptedAt: new Date(),
           // Keep protection only if the renter agreed to the disclaimer earlier.
-          ...periodAndPriceData(period, price, Boolean(rental.protectionDisclaimerAcceptedAt)),
+          ...periodAndPriceData(period, price, Boolean(rental.protectionDisclaimerAcceptedAt), rental.deliveryFeeCents),
+          // A new period is priced from the list price again.
+          listRentalPriceCents: null,
           proposedStartDate: null,
           proposedEndDate: null,
           proposedStartTime: null,

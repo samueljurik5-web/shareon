@@ -68,9 +68,13 @@ describe('home page listing API', () => {
     const bad = await api().post('/api/items').set(auth).send(itemPayload({ district: 'Hlavná 12' })).expect(400);
     expect(JSON.stringify(bad.body)).toContain('Vyber mestskú časť zo zoznamu.');
 
-    const noDistrict = await api().post('/api/items').set(auth).send(itemPayload()).expect(201);
+    const noPlace = await api().post('/api/items').set(auth).send(itemPayload()).expect(400);
+    expect(JSON.stringify(noPlace.body)).toContain('Označ na mape');
+    const noDistrict = await api().post('/api/items').set(auth).send(itemPayload({ latitude: 48.7206, longitude: 21.2581 })).expect(201);
     const plain = await api().get(`/api/items/${noDistrict.body.item.id}`).expect(200);
-    expect(plain.body.item.distanceKm).toBeNull();
+    expect(plain.body.item.distanceKm).toBeLessThan(0.3); // shifted public point, never the exact one
+    expect(plain.body.item.location).not.toEqual({ lat: 48.7206, lng: 21.2581 });
+    expect(plain.body.item.ownerLocation).toBeUndefined();
     await api().patch(`/api/items/${noDistrict.body.item.id}`).set(auth).send({ district: 'Juh' }).expect(200);
     expect((await prisma.item.findUnique({ where: { id: noDistrict.body.item.id } }))?.district).toBe('Juh');
   });

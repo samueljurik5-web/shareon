@@ -27,7 +27,7 @@ describe('rental requests', () => {
     expect(rental.totalCents).toBe(2640);
     const detail = await api().get(`/api/rental-requests/${rental.id}`).set(renter.auth).expect(200);
     expect(detail.body.rentalRequest.price).toEqual({
-      pricePerUnitCents: 800, rentalPriceCents: 2400, protectionFeeCents: 240, platformFeeCents: 0, totalCents: 2640, currency: 'EUR',
+      pricePerUnitCents: 800, rentalPriceCents: 2400, protectionFeeCents: 240, platformFeeCents: 0, deliveryFeeCents: 0, listRentalPriceCents: null, totalCents: 2640, currency: 'EUR',
     });
     expect(detail.body.rentalRequest).not.toHaveProperty('deposit');
     expect(JSON.stringify(detail.body)).not.toMatch(/poisten|kauci|záloh/i);
