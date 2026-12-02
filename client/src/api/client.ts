@@ -73,9 +73,35 @@ export const post = <T>(path: string, json?: unknown) => api<T>(path, { method: 
 export const patch = <T>(path: string, json?: unknown) => api<T>(path, { method: 'PATCH', json: json ?? {} });
 export const del = <T>(path: string) => api<T>(path, { method: 'DELETE' });
 
+/** Shrinks a photo to max 1600 px (JPEG ~85 %) before upload – faster on mobile, less storage. Falls back to the original. */
+const shrinkImage = async (file: File, max = 1600): Promise<Blob> => {
+  try {
+    if (typeof createImageBitmap !== 'function') return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 900_000) {
+      bmp.close();
+      return file;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.85));
+    return out && out.size < file.size ? out : file;
+  } catch {
+    return file;
+  }
+};
+
 export const uploadImage = async (file: File): Promise<string> => {
   const fd = new FormData();
-  fd.append('file', file);
+  const blob = await shrinkImage(file);
+  const name = blob === file ? file.name : file.name.replace(/\.[^.]+$/, '') + (blob.type === 'image/png' ? '.png' : '.jpg');
+  fd.append('file', blob, name);
   const res = await api<{ url: string }>('/api/uploads', { method: 'POST', body: fd });
   return res.url;
 };

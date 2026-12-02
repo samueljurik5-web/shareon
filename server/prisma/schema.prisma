@@ -735,3 +735,13 @@ model Message {
 
   @@index([rentalRequestId, createdAt])
 }
+
+/// Uploaded image bytes. Kept in the database because the web server's disk is wiped on every deploy.
+model StoredImage {
+  /// file name used in the URL: <32 hex>.<ext>
+  id        String   @id
+  mime      String
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now())
+}

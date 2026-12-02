@@ -26,3 +26,17 @@ describe('uploads', () => {
     await api().post('/api/uploads').attach('file', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(401);
   });
 });
+
+describe('uploads are stored in the database', () => {
+  beforeEach(resetDb);
+
+  it('serves an uploaded image back with its type and long caching', async () => {
+    const { auth } = await createUser();
+    const up = await api().post('/api/uploads').set(auth).attach('file', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(201);
+    const res = await api().get(up.body.url).expect(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['cache-control']).toContain('immutable');
+    expect(Buffer.compare(res.body as Buffer, PNG)).toBe(0);
+    await api().get('/uploads/' + 'a'.repeat(32) + '.png').expect(404);
+  });
+});

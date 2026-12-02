@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
-import { uploadDir } from './services/storage/index.js';
+import { dbStorage, uploadDir } from './services/storage/index.js';
 import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
 import itemRoutes from './routes/items.js';
@@ -74,7 +74,19 @@ export const createApp = () => {
   );
   app.use(express.json({ limit: '100kb' }));
 
-  // Uploaded images – served as static files; nosniff is set by helmet.
+  // Uploaded images – from the database (survive redeploys), older local files as a fallback; nosniff is set by helmet.
+  app.get('/uploads/:name', async (req, res, next) => {
+    try {
+      const img = await dbStorage.read(req.params.name);
+      if (!img) return next();
+      res.setHeader('Content-Type', img.mime);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Content-Security-Policy', "default-src 'none'");
+      res.send(Buffer.from(img.data));
+    } catch (err) {
+      next(err);
+    }
+  });
   app.use(
     '/uploads',
     express.static(uploadDir, {

@@ -10,7 +10,7 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   UPLOAD_DIR: z.string().default('uploads'),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
-  STORAGE_PROVIDER: z.enum(['local']).default('local'),
+  STORAGE_PROVIDER: z.enum(['database', 'local']).default('database'),
   // Single-service deployment: absolute or cwd-relative path to the built client (client/dist).
   CLIENT_DIST_DIR: z.string().optional(),
   RATE_LIMIT_ENABLED: z

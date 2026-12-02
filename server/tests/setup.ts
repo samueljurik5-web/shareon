@@ -4,3 +4,4 @@ process.env.DATABASE_URL =
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-0123';
 process.env.RATE_LIMIT_ENABLED = 'false';
 process.env.UPLOAD_DIR = 'uploads-test';
+process.env.STORAGE_PROVIDER = 'database';
