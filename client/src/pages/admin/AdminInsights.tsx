@@ -1,35 +1,19 @@
-import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { get } from '../../api/client';
 import { AdminNav } from '../../components/Layout';
 import { EmptyState, ErrorState, Spinner } from '../../components/States';
 import { useAsync } from '../../lib/useAsync';
-import { formatDateTime } from '../../lib/format';
 import { Table, Td } from './AdminDashboard';
 
-type Role = 'BORROW' | 'LEND' | 'BOTH';
 interface Insights {
   days: number;
   funnel: { name: string; label: string; count: number }[];
   daily: { day: string; name: string; count: number }[];
   searches: { query: string; count: number; maxResults: number }[];
   zeroResultSearches: { query: string; count: number }[];
-  waitlist: { byRole: Partial<Record<Role, number>>; entries: { id: string; email: string; role: Role; city: string | null; district: string | null; wish: string | null; createdAt: string }[] };
-  demand: { id: string; what: string; email: string | null; district: string | null; createdAt: string }[];
 }
 
-const ROLE_LABELS: Record<Role, string> = { BORROW: 'Chce si požičiavať', LEND: 'Chce požičiavať', BOTH: 'Oboje' };
-const DAILY_EVENTS = ['visit_home', 'view_item', 'rent_click', 'rental_request', 'register', 'item_created', 'waitlist', 'demand'];
-
-const downloadCsv = (name: string, rows: (string | number | null)[][]) => {
-  const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
-  const url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-};
+const DAILY_EVENTS = ['visit_home', 'view_item', 'rent_click', 'rental_request', 'register', 'item_created'];
 
 export function AdminInsights() {
   const [days, setDays] = useState(30);
@@ -59,12 +43,11 @@ function Content({ data }: { data: Insights }) {
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-3 gap-3">
         {[
           ['Návštevy', count('visit_home')],
           ['Žiadosti o prenájom', count('rental_request')],
           ['Registrácie', count('register')],
-          ['Zápisy medzi prvých', count('waitlist')],
         ].map(([l, v]) => (
           <div key={l} className="card p-4">
             <div className="text-2xl font-extrabold">{v}</div>
@@ -117,53 +100,6 @@ function Content({ data }: { data: Insights }) {
           )}
         </section>
       </div>
-
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">
-            Chcem byť medzi prvými ({data.waitlist.entries.length})
-            <span className="ml-2 text-sm font-normal text-ink-2">
-              {(Object.keys(ROLE_LABELS) as Role[]).map((r) => `${ROLE_LABELS[r]}: ${data.waitlist.byRole[r] ?? 0}`).join(' · ')}
-            </span>
-          </h2>
-          {data.waitlist.entries.length > 0 && (
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => downloadCsv('shareon-zaujemcovia.csv', [['E-mail', 'Záujem', 'Mesto', 'Mestská časť', 'Chce si požičať', 'Dátum'], ...data.waitlist.entries.map((w) => [w.email, ROLE_LABELS[w.role], w.city, w.district, w.wish, formatDateTime(w.createdAt)])])}
-            >
-              <Download className="h-4 w-4" aria-hidden />Stiahnuť CSV
-            </button>
-          )}
-        </div>
-        {data.waitlist.entries.length === 0 ? <EmptyState message="Zatiaľ sa nikto nezapísal." /> : (
-          <Table head={['E-mail', 'Záujem', 'Mesto', 'Chce si požičať', 'Dátum']}>
-            {data.waitlist.entries.map((w) => (
-              <tr key={w.id}><Td><a href={`mailto:${w.email}`} className="text-neon-blue">{w.email}</a></Td><Td>{ROLE_LABELS[w.role]}</Td><Td>{[w.city, w.district].filter(Boolean).join(' – ') || '—'}</Td><Td>{w.wish ?? '—'}</Td><Td>{formatDateTime(w.createdAt)}</Td></tr>
-            ))}
-          </Table>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Čo ľudia hľadajú ({data.demand.length})</h2>
-          {data.demand.length > 0 && (
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => downloadCsv('shareon-dopyt.csv', [['Čo hľadá', 'E-mail', 'Mestská časť', 'Dátum'], ...data.demand.map((d) => [d.what, d.email, d.district, formatDateTime(d.createdAt)])])}
-            >
-              <Download className="h-4 w-4" aria-hidden />Stiahnuť CSV
-            </button>
-          )}
-        </div>
-        {data.demand.length === 0 ? <EmptyState message="Zatiaľ žiadne požiadavky." /> : (
-          <Table head={['Čo hľadá', 'E-mail', 'Mestská časť', 'Dátum']}>
-            {data.demand.map((d) => (
-              <tr key={d.id}><Td>{d.what}</Td><Td>{d.email ? <a href={`mailto:${d.email}`} className="text-neon-blue">{d.email}</a> : '—'}</Td><Td>{d.district ?? '—'}</Td><Td>{formatDateTime(d.createdAt)}</Td></tr>
-            ))}
-          </Table>
-        )}
-      </section>
     </div>
   );
 }

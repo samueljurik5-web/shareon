@@ -8,7 +8,6 @@ import { ItemGrid } from '../components/ItemCard';
 import { CardSkeletons, EmptyState, ErrorState } from '../components/States';
 import { useAsync } from '../lib/useAsync';
 import { track } from '../lib/track';
-import { DemandForm } from '../components/LaunchForms';
 import { CONDITION_LABELS, EMPTY } from '../lib/format';
 
 const FILTER_KEYS = ['q', 'category', 'city', 'mode', 'minPrice', 'maxPrice', 'condition', 'from', 'to', 'sort'];
@@ -104,10 +103,7 @@ export function SearchPage() {
 
       {!loading && data && <p className="text-sm text-ink-3" aria-live="polite">Nájdené: {data.total}</p>}
       {loading ? <CardSkeletons count={8} /> : error ? <ErrorState message={error.message} onRetry={reload} /> : data!.items.length ? <ItemGrid items={data!.items} /> : (
-        <div className="space-y-4">
-          <EmptyState message={EMPTY.results} />
-          <DemandForm key={params.get('q') ?? ''} initialWhat={params.get('q') ?? ''} compact />
-        </div>
+<EmptyState message={EMPTY.results} />
       )}
     </div>
   );

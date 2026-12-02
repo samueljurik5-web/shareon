@@ -1,4 +1,4 @@
-import { BarChart3, Bell, Home, MapPin, MessageSquare, Plus, Search, ClipboardList, User, ShieldCheck, LogOut, Settings } from 'lucide-react';
+import { BarChart3, Bell, Home, MapPin, Plus, Search, ClipboardList, User, ShieldCheck, LogOut, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from './Logo';
@@ -24,7 +24,7 @@ export function Layout() {
   const location = useLocation();
   const site = useSite();
 
-  // New page → top; with an #anchor (e.g. /#spatna-vazba, /ako-to-funguje#kontakt) → that section.
+  // New page → top; with an #anchor (e.g. /ako-to-funguje#kontakt) → that section.
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
     else window.scrollTo(0, 0);
@@ -90,7 +90,6 @@ export function Layout() {
           <Link to="/ako-to-funguje" className="hover:text-ink">Ako to funguje</Link>
           <Link to="/protection" className="hover:text-ink">Ochrana prenájmu</Link>
           <Link to="/ako-to-funguje#kontakt" className="hover:text-ink">Kontakt</Link>
-          <Link to="/#spatna-vazba" className="hover:text-ink">Spätná väzba</Link>
           <Link to="/podmienky" className="hover:text-ink">Podmienky</Link>
           <Link to="/ochrana-udajov" className="hover:text-ink">Ochrana osobných údajov</Link>
           {site.instagramUrl ? (
@@ -210,7 +209,6 @@ export function AdminNav() {
     { to: '/admin/items', label: 'Predmety', icon: ClipboardList },
     { to: '/admin/reports', label: 'Hlásenia', icon: Bell },
     { to: '/admin/insights', label: 'Štatistiky', icon: BarChart3 },
-    { to: '/admin/feedback', label: 'Spätná väzba', icon: MessageSquare },
     { to: '/admin/settings', label: 'Nastavenia', icon: Settings },
   ];
   return (

@@ -21,7 +21,7 @@ function LegalShell({ title, children }: { title: string; children: ReactNode })
   return (
     <article className="mx-auto max-w-3xl space-y-6 [&_h2]:text-lg [&_h2]:font-bold [&_li]:text-ink-2 [&_p]:text-ink-2 [&_section]:space-y-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
       <div>
-        <h1 className="text-gradient text-3xl font-extrabold sm:text-4xl">{title}</h1>
+        <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
         <p className="mt-2 text-sm text-ink-3">Platné od {VALID_FROM} · testovacia verzia ShareOn. Pred ostrým spustením prejdú dokumenty právnou kontrolou.</p>
       </div>
       {children}
@@ -43,7 +43,7 @@ export function PrivacyPage() {
           <li><strong className="text-ink">Účet:</strong> meno, e-mail, telefón, mesto, heslo (len v zašifrovanej podobe), voliteľne fotka a popis – na vytvorenie účtu a sprostredkovanie prenájmov (plnenie zmluvy).</li>
           <li><strong className="text-ink">Ponuky a prenájmy:</strong> veci, fotky, termíny, ceny, správy, záznamy o odovzdaní a vrátení, hodnotenia – na fungovanie prenájmov (plnenie zmluvy).</li>
           <li><strong className="text-ink">Hlásenia problémov:</strong> popis, fotky a poznámka ku kontaktu – na riešenie škôd a sporov (plnenie zmluvy, oprávnený záujem).</li>
-          <li><strong className="text-ink">Spätná väzba, „Čo hľadáš“ a „Chcem byť medzi prvými“:</strong> správa, voliteľne meno alebo e-mail a mestská časť – na zlepšenie služby a aby sme ťa mohli kontaktovať, keď bude dostupné to, o čo máš záujem (súhlas, ktorý môžeš kedykoľvek odvolať).</li>
+          <li><strong className="text-ink">Staršie odpovede z formulárov (spätná väzba, „Čo hľadáš“, „Chcem byť medzi prvými“):</strong> správa, voliteľne meno alebo e-mail a mestská časť – na zlepšenie služby a aby sme ťa mohli kontaktovať, keď bude dostupné to, o čo máš záujem (súhlas, ktorý môžeš kedykoľvek odvolať).</li>
           <li><strong className="text-ink">Štatistiky:</strong> anonymné denné počty (napr. koľko ľudí otvorilo stránku alebo poslalo žiadosť) a texty vyhľadávaní – bez cookies, bez IP adresy a bez identifikácie návštevníka (oprávnený záujem na zlepšovaní služby).</li>
         </ul>
         <p>Telefón a e-mail druhej strany sa zobrazia až po prijatí žiadosti o prenájom.</p>

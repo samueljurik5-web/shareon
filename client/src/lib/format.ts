@@ -1,4 +1,4 @@
-import type { Category, Condition, FeedbackType, RentalMode, RentalStatus, ReportStatus, ReportType } from '../api/types';
+import type { Category, Condition, RentalMode, RentalStatus, ReportStatus, ReportType } from '../api/types';
 
 const eur = new Intl.NumberFormat('sk-SK', { style: 'currency', currency: 'EUR' });
 export const formatEur = (cents: number) => eur.format(cents / 100);
@@ -84,13 +84,6 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
   PARTIALLY_APPROVED: 'Čiastočne schválené',
   REJECTED: 'Zamietnuté',
   RESOLVED: 'Vyriešené',
-};
-
-export const FEEDBACK_TYPE_LABELS: Record<FeedbackType, string> = {
-  LIKE: 'Páči sa mi to',
-  BUG: 'Niečo nefunguje',
-  FEATURE: 'Chýba mi funkcia',
-  TESTER: 'Chcem pomôcť testovať',
 };
 
 export const HANDOVER_LABELS: Record<string, string> = {

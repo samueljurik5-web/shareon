@@ -6,10 +6,9 @@
 ShareOn MVP covers the full rental loop: registration → listing → search → rental request →
 accept/reject/propose dates → server-side pricing (rental price + **Ochrana prenájmu** 10 %, 0,50–5 €,
 optional platform fee – **no deposit**) → handover checklist → return checklist → completion → mutual
-ratings + item rating → claims (“Nahlásiť problém”, 48 h after return) → admin review with audit log →
-home page feedback. Launch validation: sample listings (“Ukážka”, not bookable), waitlist (“Chcem byť medzi prvými”),
-demand capture (“Čo hľadáš”, zero-result searches), anonymous funnel counters (Admin → Štatistiky), optional
-e-mail notifications (Resend), terms + privacy pages.
+ratings + item rating → claims (“Nahlásiť problém”, 48 h after return) → admin review with audit log.
+Launch validation: sample listings (“Ukážka”, not bookable), zero-result searches, anonymous funnel counters
+(Admin → Štatistiky), optional e-mail notifications (Resend), terms + privacy pages.
 
 > ⚠️ **Ochrana prenájmu is an internal platform mechanism, not insurance.** Payments are **simulated**.
 > Read [PRODUCT_LIMITATIONS.md](PRODUCT_LIMITATIONS.md) before showing this to real users.
@@ -116,7 +115,7 @@ server/
   prisma/schema.prisma, migrations/, seed.ts
   src/config        env validation
   src/middleware    auth (JWT + tokenVersion revocation), validation, rate limits, errors
-  src/routes        auth, users, items, rental-requests, protection, reviews, reports, feedback, admin, uploads
+  src/routes        auth, users, items, rental-requests, protection, reviews, reports, admin, uploads
   src/services      pricing, rentals (state machine), reports, reviews, settings, audit, notifications
   src/services/protection   Ochrana prenájmu fee (10 %, 0,50–5 €) + provider/records
   src/services/deposit      legacy deposits only (no new deposits are created)

@@ -27,8 +27,6 @@ const schema = z.object({
   MAIL_FROM: z.string().optional(),
   /** Comma-separated e-mails of accounts that are admins (set in Render). Applied at login and registration. */
   ADMIN_EMAILS: z.string().optional(),
-  /** Your own inbox: new waitlist sign-ups, "Čo hľadáš" requests and feedback are e-mailed here. */
-  ADMIN_NOTIFY_EMAIL: z.string().email().optional(),
   /** Public URL used in e-mail links; Render sets RENDER_EXTERNAL_URL automatically. */
   PUBLIC_APP_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),

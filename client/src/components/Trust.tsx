@@ -10,26 +10,6 @@ export function NoDepositBadge({ className = '' }: { className?: string }) {
   );
 }
 
-/** Compact trust badges under the hero. */
-export function TrustBadges() {
-  const badges: { icon?: LucideIcon; emoji?: string; label: string }[] = [
-    { emoji: '🛡️', label: 'Bez kaucie' },
-    { icon: ShieldCheck, label: 'Ochrana prenájmu v cene' },
-    { icon: ReceiptText, label: 'Jasná cena vopred' },
-    { icon: Star, label: 'Hodnotenia používateľov' },
-  ];
-  return (
-    <ul className="h-scroll gap-2 sm:flex-wrap sm:overflow-visible lg:justify-end" aria-label="Prečo je prenájom bezpečný">
-      {badges.map(({ icon: Icon, emoji, label }) => (
-        <li key={label} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink sm:text-sm">
-          {emoji ? <span aria-hidden>{emoji}</span> : Icon && <Icon className="h-4 w-4 text-neon-green" aria-hidden />}
-          {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const SAFE_POINTS: { icon: LucideIcon; text: string }[] = [
   { icon: Wallet, text: 'Žiadna vratná kaucia.' },
   { icon: ShieldCheck, text: 'Ochrana prenájmu v cene.' },

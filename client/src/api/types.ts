@@ -119,10 +119,4 @@ export interface PublicSettings {
   texts: { protectionNotice: string; protectionHint: string; paymentNotice: string; mvpNotice: string; damageDisclaimer: string };
 }
 
-export type FeedbackType = 'LIKE' | 'BUG' | 'FEATURE' | 'TESTER';
-export interface FeedbackEntry {
-  id: string; type: FeedbackType; contact: string | null; message: string; createdAt: string;
-  user: { id: string; name: string; email: string } | null;
-}
-
 export interface Notification { id: string; type: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string }

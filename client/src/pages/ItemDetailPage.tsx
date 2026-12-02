@@ -97,7 +97,7 @@ export function ItemDetailPage() {
           </div>
           <div className="flex flex-wrap items-center gap-4 text-sm text-ink-2">
             {priceLabels(item).map((p, i) => (
-              <span key={p.mode} className={i === 0 ? 'text-gradient text-2xl font-extrabold' : 'text-lg font-bold text-ink'}>{p.text}</span>
+              <span key={p.mode} className={i === 0 ? 'text-2xl font-extrabold text-neon-blue' : 'text-lg font-bold text-ink'}>{p.text}</span>
             ))}
             <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden />{item.city}{item.district && ` – ${item.district}`}{item.distanceKm != null && <span className="text-ink-3">&nbsp;(cca {formatKm(item.distanceKm)} od centra)</span>}</span>
             <RatingInline average={item.rating.average} count={item.rating.count} />
@@ -391,9 +391,8 @@ function SampleNotice() {
       <p className="text-sm text-ink-2">
         ShareOn práve spúšťame. Táto vec slúži len ako ukážka, aby si videl, ako bude prenájom fungovať – cena, Ochrana prenájmu a podmienky sú však skutočné.
       </p>
-      <Link to="/#hladam" className="btn btn-primary w-full">Napíš nám, čo hľadáš</Link>
+      <Link to="/search" className="btn btn-primary w-full">Pozrieť ďalšie veci</Link>
       <Link to="/items/new" className="btn btn-secondary w-full">Pridať vlastnú vec na prenájom</Link>
-      <Link to="/#medzi-prvymi" className="btn btn-ghost w-full">Chcem byť medzi prvými</Link>
     </div>
   );
 }

@@ -36,15 +36,14 @@ const userSelect = {
 } as const;
 
 router.get('/overview', async (_req, res) => {
-  const [users, items, rentals, openReports, feedback, activeProtection] = await Promise.all([
+  const [users, items, rentals, openReports, activeProtection] = await Promise.all([
     prisma.user.count(),
     prisma.item.count({ where: { isActive: true } }),
     prisma.rentalRequest.count(),
     prisma.damageReport.count({ where: { status: { in: ['OPEN', 'UNDER_REVIEW', 'NEEDS_MORE_INFORMATION'] } } }),
-    prisma.feedback.count(),
     prisma.protectionRecord.count({ where: { status: { in: ['ACTIVE', 'CLAIM_UNDER_REVIEW'] } } }),
   ]);
-  res.json({ counts: { users, items, rentals, openReports, feedback, activeProtection }, warning: ADMIN_WARNING });
+  res.json({ counts: { users, items, rentals, openReports, activeProtection }, warning: ADMIN_WARNING });
 });
 
 router.get('/users', async (req, res) => {
@@ -115,25 +114,14 @@ router.get('/protection', async (req, res) => {
   res.json({ records, quotes });
 });
 
-router.get('/feedback', async (req, res) => {
-  const q = parseQuery(listQuery, req);
-  const feedback = await prisma.feedback.findMany({
-    where: q.status ? { type: q.status as never } : undefined,
-    include: { user: { select: { id: true, name: true, email: true } } },
-    orderBy: { createdAt: 'desc' },
-    take: q.take,
-  });
-  res.json({ feedback });
-});
-
 const insightsQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
 
-/** Launch insights: anonymous funnel counters, searches (incl. zero results), waitlist and demand. */
+/** Launch insights: anonymous funnel counters and searches (incl. zero results). */
 router.get('/insights', async (req, res) => {
   const { days } = parseQuery(insightsQuery, req);
   const since = new Date(`${addDaysToDate(todayLocal(), -(days - 1))}T00:00:00Z`);
   const sinceInstant = zonedToUtc(addDaysToDate(todayLocal(), -(days - 1)));
-  const [totals, daily, searches, zero, waitlistByRole, waitlist, demand] = await Promise.all([
+  const [totals, daily, searches, zero] = await Promise.all([
     prisma.eventCount.groupBy({ by: ['name'], where: { day: { gte: since } }, _sum: { count: true } }),
     prisma.eventCount.findMany({ where: { day: { gte: since } }, orderBy: { day: 'desc' } }),
     prisma.searchLog.groupBy({
@@ -151,9 +139,6 @@ router.get('/insights', async (req, res) => {
       orderBy: { _count: { query: 'desc' } },
       take: 30,
     }),
-    prisma.waitlistSignup.groupBy({ by: ['role'], _count: { _all: true } }),
-    prisma.waitlistSignup.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
-    prisma.demandRequest.findMany({ orderBy: { createdAt: 'desc' }, take: 300 }),
   ]);
   const sum = Object.fromEntries(totals.map((t) => [t.name, t._sum.count ?? 0]));
   res.json({
@@ -162,8 +147,6 @@ router.get('/insights', async (req, res) => {
     daily: daily.map((d) => ({ day: d.day.toISOString().slice(0, 10), name: d.name, count: d.count })),
     searches: searches.map((s) => ({ query: s.query, count: s._count._all, maxResults: s._max.resultCount ?? 0 })),
     zeroResultSearches: zero.map((s) => ({ query: s.query, count: s._count._all })),
-    waitlist: { byRole: Object.fromEntries(waitlistByRole.map((w) => [w.role, w._count._all])), entries: waitlist },
-    demand,
   });
 });
 

@@ -7,7 +7,7 @@ import { useUi } from '../context/UiContext';
 
 const Shell = ({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) => (
   <div className="mx-auto max-w-md py-6">
-    <h1 className="text-gradient text-3xl font-extrabold">{title}</h1>
+    <h1 className="text-3xl font-extrabold">{title}</h1>
     <p className="mt-2 text-ink-2">{subtitle}</p>
     <div className="card mt-6 p-6">{children}</div>
   </div>

@@ -18,7 +18,6 @@ import adminRoutes from './routes/admin.js';
 import uploadRoutes from './routes/uploads.js';
 import notificationRoutes from './routes/notifications.js';
 import settingsRoutes from './routes/settings.js';
-import feedbackRoutes from './routes/feedback.js';
 import launchRoutes from './routes/launch.js';
 import pricingRoutes from './routes/pricing.js';
 
@@ -100,7 +99,6 @@ export const createApp = () => {
   app.use('/api/uploads', uploadRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/settings', settingsRoutes);
-  app.use('/api/feedback', feedbackRoutes);
   app.use('/api/launch', launchRoutes);
   app.use('/api/pricing', pricingRoutes);
   app.use('/api', notFoundHandler);

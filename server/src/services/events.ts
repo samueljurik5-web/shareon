@@ -16,9 +16,6 @@ export const EVENT_LABELS: Record<string, string> = {
   register: 'Registrácia',
   add_item_open: 'Otvorený formulár „Pridať vec“',
   item_created: 'Pridaná vec',
-  waitlist: 'Zápis „Chcem byť medzi prvými“',
-  demand: 'Odoslané „Čo hľadáš“',
-  feedback: 'Spätná väzba',
 };
 
 const today = () => new Date(`${todayLocal()}T00:00:00Z`);

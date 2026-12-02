@@ -24,7 +24,7 @@ export function AdminDashboard() {
       <AdminWarning />
       {overview.data && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {Object.entries({ users: 'Používatelia', items: 'Aktívne predmety', rentals: 'Prenájmy', openReports: 'Otvorené hlásenia', feedback: 'Spätná väzba', activeProtection: 'Aktívne ochrany prenájmu' }).map(([k, l]) => (
+          {Object.entries({ users: 'Používatelia', items: 'Aktívne predmety', rentals: 'Prenájmy', openReports: 'Otvorené hlásenia', activeProtection: 'Aktívne ochrany prenájmu' }).map(([k, l]) => (
             <div key={k} className="card p-4">
               <div className="text-2xl font-extrabold">{overview.data!.counts[k]}</div>
               <div className="text-xs text-ink-3">{l}</div>

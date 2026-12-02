@@ -9,7 +9,7 @@ export function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-gradient text-3xl font-extrabold sm:text-4xl">Ako to funguje</h1>
+        <h1 className="text-3xl font-extrabold sm:text-4xl">Ako to funguje</h1>
         <p className="mt-2 text-ink-2">Požičaj si vec od suseda namiesto kupovania – alebo zarob na tom, čo už máš.</p>
       </div>
 

@@ -14,7 +14,7 @@ export function ProtectionPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-gradient text-3xl font-extrabold sm:text-4xl">Ochrana prenájmu</h1>
+        <h1 className="text-3xl font-extrabold sm:text-4xl">Ochrana prenájmu</h1>
         <p className="mt-2 text-ink-2">Požičaj si bez kaucie. Ochranu prenájmu máš v cene každého prenájmu.</p>
       </div>
       <ProtectionNotice />
