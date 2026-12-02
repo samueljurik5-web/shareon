@@ -3,7 +3,7 @@ import { api, resetDb, createUser } from './helpers.js';
 import { prisma } from '../src/lib/prisma.js';
 import { env } from '../src/config/env.js';
 
-const valid = { name: 'Jana Nová', email: 'jana.nova@example.sk', password: 'Heslo12345', phone: '+421 905 123 456', city: 'Košice', acceptTerms: true };
+const valid = { name: 'Jana Nová', nickname: 'jana_kosice', email: 'jana.nova@example.sk', password: 'Heslo12345', phone: '+421 905 123 456', city: 'Košice', acceptTerms: true };
 
 describe('auth', () => {
   beforeEach(resetDb);

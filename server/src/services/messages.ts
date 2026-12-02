@@ -11,6 +11,7 @@ import { getSettings } from './settings.js';
 import { calculatePlatformFee, emptyRiskSignals } from './pricing.js';
 import { getProtectionProvider } from './protection/index.js';
 import { formatEurSk } from '../lib/money.js';
+import { displayName } from '../lib/serialize.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -75,7 +76,7 @@ export const sendMessage = async (user: User, rentalId: string, input: { body?: 
       counterpart,
       {
         type: input.offerCents != null ? 'PRICE_OFFER' : 'MESSAGE',
-        title: input.offerCents != null ? `${user.name} navrhuje cenu ${formatEurSk(input.offerCents)}: ${item.title}` : `Nová správa od ${user.name}: ${item.title}`,
+        title: input.offerCents != null ? `${displayName(user)} navrhuje cenu ${formatEurSk(input.offerCents)}: ${item.title}` : `Nová správa od ${displayName(user)}: ${item.title}`,
         body: body ?? undefined,
         link: `/requests/${rental.id}`,
       },

@@ -1,4 +1,4 @@
-import { LogOut, Plus } from 'lucide-react';
+import { Eye, Lock, LogOut, Plus, Settings, UserRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, get, patch } from '../api/client';
@@ -6,84 +6,88 @@ import type { ItemCard, Review } from '../api/types';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { useAsync } from '../lib/useAsync';
-import { Avatar } from '../components/Avatar';
 import { ItemGrid } from '../components/ItemCard';
 import { CardSkeletons, EmptyState, ErrorState } from '../components/States';
 import { RatingDistribution } from '../components/Rating';
 import { ReviewList } from '../components/ReviewList';
 import { TextArea, TextField } from '../components/Field';
-import { PhotoUploader } from '../components/PhotoUploader';
+import { ProfileHeader } from '../components/ProfileHeader';
+import { PlaceSearch } from '../components/LazyMap';
 import { EMPTY } from '../lib/format';
 
 const TABS = [
-  ['items', 'Moje predmety'],
-  ['favorites', 'Obľúbené'],
+  ['items', 'Predmety'],
   ['reviews', 'Hodnotenia'],
-  ['settings', 'Upraviť profil'],
+  ['favorites', 'Obľúbené'],
+  ['settings', 'Nastavenia'],
 ] as const;
 
 export function ProfilePage() {
   const { user, logout, refresh } = useAuth();
+  const { toast } = useUi();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'items';
+  const items = useAsync(() => get<{ items: ItemCard[] }>('/api/users/me/items'), []);
   if (!user) return null;
 
+  const saveAvatar = async (url: string) => {
+    await patch('/api/users/me', { avatarUrl: url });
+    await refresh();
+    toast('Profilová fotka je uložená.');
+  };
+
   return (
-    <div className="space-y-6">
-      <section className="card flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
-        <Avatar name={user.name} url={user.avatarUrl} size={72} />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-extrabold">{user.name}</h1>
-          <p className="text-sm text-ink-2">{user.email} · {user.phone} · {user.city}</p>
-          {user.bio && <p className="mt-2 text-sm text-ink-2">{user.bio}</p>}
-        </div>
-        <div className="grid grid-cols-4 gap-2 text-center">
-          <Stat label="Hodnotenie" value={user.rating?.average?.toFixed(1) ?? '–'} sub={`${user.rating?.count ?? 0}×`} />
-          <Stat label="Dokončené" value={user.stats?.completedRentals ?? 0} />
-          <Stat label="Vrátenia" value={user.stats?.successfulReturns ?? 0} />
-          <Stat label="Zrušené" value={user.stats?.cancelledRentals ?? 0} />
-        </div>
-      </section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="h-scroll" role="tablist" aria-label="Profil">
-          {TABS.map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={`chip ${tab === k ? 'chip-active' : ''}`} onClick={() => setParams({ tab: k })}>{label}</button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <Link to={`/users/${user.id}`} className="btn btn-ghost btn-sm">Verejný profil</Link>
-          <button className="btn btn-secondary btn-sm" onClick={async () => { await logout(); navigate('/'); }}><LogOut className="h-4 w-4" aria-hidden />Odhlásiť sa</button>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-5">
+      {!user.nickname && (
+        <button type="button" onClick={() => setParams({ tab: 'settings' })} className="card flex w-full items-center gap-3 border-neon-blue/40 p-4 text-left">
+          <UserRound className="h-5 w-5 shrink-0 text-neon-blue" aria-hidden />
+          <span className="text-sm">Nastav si <strong>prezývku</strong>. Kým ju nemáš, ostatní ťa vidia ako „{user.displayName}“.</span>
+        </button>
+      )}
+      <ProfileHeader
+        name={user.displayName ?? user.name}
+        avatarUrl={user.avatarUrl}
+        city={user.city}
+        bio={user.bio}
+        createdAt={user.createdAt}
+        rating={user.rating ?? { average: null, count: 0 }}
+        stats={user.stats ?? { completedRentals: 0, successfulReturns: 0, cancelledRentals: 0 }}
+        itemCount={items.data?.items.filter((i) => i.isActive).length ?? 0}
+        onAvatar={saveAvatar}
+        actions={
+          <>
+            <button className="btn btn-secondary btn-sm" onClick={() => setParams({ tab: 'settings' })}><Settings className="h-4 w-4" aria-hidden />Upraviť profil</button>
+            <Link to={`/users/${user.id}`} className="btn btn-ghost btn-sm"><Eye className="h-4 w-4" aria-hidden />Ako ma vidia ostatní</Link>
+          </>
+        }
+      />
+      <div className="h-scroll" role="tablist" aria-label="Profil">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`chip ${tab === k ? 'chip-active' : ''}`} onClick={() => setParams({ tab: k })}>
+            {label}
+            {k === 'items' && items.data ? <span className="ml-1 text-ink-3">{items.data.items.length}</span> : null}
+            {k === 'reviews' && user.rating?.count ? <span className="ml-1 text-ink-3">{user.rating.count}</span> : null}
+          </button>
+        ))}
       </div>
       <div role="tabpanel">
-        {tab === 'items' && <MyItems />}
+        {tab === 'items' && (
+          <div className="space-y-4">
+            <Link to="/items/new" className="btn btn-primary btn-sm"><Plus className="h-4 w-4" aria-hidden />Pridať vec</Link>
+            {items.loading ? <CardSkeletons /> : items.error ? <ErrorState message={items.error.message} onRetry={items.reload} /> : items.data!.items.length ? <ItemGrid items={items.data!.items} /> : <EmptyState message={EMPTY.items} />}
+          </div>
+        )}
         {tab === 'favorites' && <Favorites />}
         {tab === 'reviews' && <MyReviews userId={user.id} />}
-        {tab === 'settings' && <EditProfile onSaved={refresh} />}
+        {tab === 'settings' && (
+          <div className="space-y-5">
+            <EditProfile onSaved={refresh} />
+            <button className="btn btn-secondary w-full sm:w-auto" onClick={async () => { await logout(); navigate('/'); }}><LogOut className="h-4 w-4" aria-hidden />Odhlásiť sa</button>
+          </div>
+        )}
       </div>
       <p className="text-center text-xs text-ink-3">ShareOn · verzia {__APP_VERSION__}</p>
-    </div>
-  );
-}
-
-function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="card-elevated min-w-16 px-2 py-2">
-      <div className="text-lg font-extrabold">{value}{sub && <span className="ml-0.5 text-xs font-medium text-ink-3">{sub}</span>}</div>
-      <div className="text-[11px] text-ink-3">{label}</div>
-    </div>
-  );
-}
-
-function MyItems() {
-  const { data, loading, error, reload } = useAsync(() => get<{ items: ItemCard[] }>('/api/users/me/items'), []);
-  if (loading) return <CardSkeletons />;
-  if (error) return <ErrorState message={error.message} onRetry={reload} />;
-  return (
-    <div className="space-y-4">
-      <Link to="/items/new" className="btn btn-primary btn-sm"><Plus className="h-4 w-4" aria-hidden />Pridať predmet</Link>
-      {data!.items.length ? <ItemGrid items={data!.items} /> : <EmptyState message={EMPTY.items} />}
     </div>
   );
 }
@@ -92,14 +96,14 @@ function Favorites() {
   const { data, loading, error, reload } = useAsync(() => get<{ items: ItemCard[] }>('/api/users/me/favorites'), []);
   if (loading) return <CardSkeletons />;
   if (error) return <ErrorState message={error.message} onRetry={reload} />;
-  return data!.items.length ? <ItemGrid items={data!.items} /> : <EmptyState message="Zatiaľ nemáš žiadne obľúbené predmety." />;
+  return data!.items.length ? <ItemGrid items={data!.items} /> : <EmptyState message="Zatiaľ nemáš žiadne obľúbené veci. Ťukni na srdiečko pri veci, ktorá sa ti páči." />;
 }
 
 function MyReviews({ userId }: { userId: string }) {
   const { data, loading, error } = useAsync(() => get<{ reviews: Review[]; summary: Parameters<typeof RatingDistribution>[0]['summary'] }>(`/api/users/${userId}/reviews`), [userId]);
   if (loading) return <CardSkeletons count={2} />;
   if (error) return <ErrorState message={error.message} />;
-  if (!data!.reviews.length) return <EmptyState message={EMPTY.reviews} />;
+  if (!data!.reviews.length) return <EmptyState message="Zatiaľ nemáš hodnotenia. Dostaneš ich po prvom dokončenom prenájme." />;
   return (
     <div className="card space-y-5 p-5">
       <RatingDistribution summary={data!.summary} />
@@ -111,19 +115,19 @@ function MyReviews({ userId }: { userId: string }) {
 function EditProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { user } = useAuth();
   const { toast } = useUi();
-  const [f, setF] = useState({ name: user!.name, phone: user!.phone, city: user!.city, bio: user!.bio ?? '' });
-  const [avatar, setAvatar] = useState<string[]>(user!.avatarUrl ? [user!.avatarUrl] : []);
+  const [f, setF] = useState({ nickname: user!.nickname ?? '', name: user!.name, phone: user!.phone, city: user!.city, bio: user!.bio ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [changeAddress, setChangeAddress] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const avatarUrl = avatar[0] && avatar[0].startsWith('/uploads/') ? avatar[0] : avatar.length ? undefined : null;
-      await patch('/api/users/me', { ...f, bio: f.bio || null, ...(avatarUrl !== undefined ? { avatarUrl } : {}) });
+      await patch('/api/users/me', { ...f, nickname: f.nickname.trim() || undefined, bio: f.bio.trim() || null });
       await onSaved();
-      toast('Profil bol uložený.');
+      toast('Profil je uložený.');
       setErrors({});
     } catch (err) {
       if (err instanceof ApiError) {
@@ -135,14 +139,53 @@ function EditProfile({ onSaved }: { onSaved: () => Promise<void> }) {
     }
   };
 
+  const saveAddress = async (p: { lat: number; lng: number; label: string } | null) => {
+    try {
+      await patch('/api/users/me', p ? { address: p.label, latitude: p.lat, longitude: p.lng } : { address: null, latitude: null, longitude: null });
+      await onSaved();
+      setChangeAddress(false);
+      toast(p ? 'Adresa je uložená.' : 'Adresa je odstránená.');
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Adresu sa nepodarilo uložiť.', 'error');
+    }
+  };
+
   return (
-    <form onSubmit={submit} className="card max-w-xl space-y-4 p-5" noValidate>
-      <PhotoUploader value={avatar} onChange={setAvatar} max={1} label="Profilová fotka" />
-      <TextField id="p-name" label="Meno" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={errors.name} />
-      <TextField id="p-phone" label="Telefón" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} error={errors.phone} />
-      <TextField id="p-city" label="Mesto" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} error={errors.city} />
-      <TextArea id="p-bio" label="O mne" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} error={errors.bio} maxLength={500} />
-      <button className="btn btn-primary" disabled={busy}>{busy ? 'Ukladám…' : 'Uložiť'}</button>
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      <section className="card space-y-4 p-5">
+        <div>
+          <h2 className="text-lg font-bold">Verejný profil</h2>
+          <p className="text-xs text-ink-3">Toto vidia ostatní. Fotku zmeníš ťuknutím na fotoaparát hore.</p>
+        </div>
+        <TextField id="p-nick" label="Prezývka" value={f.nickname} onChange={set('nickname')} error={errors.nickname} hint="3–24 znakov: písmená bez diakritiky, čísla, . _ -" autoComplete="username" />
+        <TextField id="p-city" label="Mesto" value={f.city} onChange={set('city')} error={errors.city} />
+        <TextArea id="p-bio" label="O mne" value={f.bio} onChange={set('bio')} error={errors.bio} maxLength={500} placeholder="Napr. Bývam na Sídlisku KVP, náradie požičiavam rád, ozvi sa večer." />
+      </section>
+
+      <section className="card space-y-4 p-5">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold"><Lock className="h-4 w-4 text-neon-blue" aria-hidden />Súkromné údaje</h2>
+          <p className="text-xs text-ink-3">Vidíš ich len ty. Telefón a e-mail dostane druhá strana až po prijatí žiadosti.</p>
+        </div>
+        <TextField id="p-name" label="Meno a priezvisko" value={f.name} onChange={set('name')} error={errors.name} autoComplete="name" />
+        <TextField id="p-email" label="E-mail" value={user!.email} readOnly disabled hint="E-mail sa nedá zmeniť." />
+        <TextField id="p-phone" type="tel" label="Telefón" value={f.phone} onChange={set('phone')} error={errors.phone} autoComplete="tel" />
+        <div>
+          <span className="label">Domáca adresa</span>
+          {user!.address && !changeAddress ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span>📍 {user!.address}</span>
+              <button type="button" className="font-semibold text-neon-blue hover:underline" onClick={() => setChangeAddress(true)}>Zmeniť</button>
+              <button type="button" className="text-ink-3 hover:underline" onClick={() => void saveAddress(null)}>Odstrániť</button>
+            </div>
+          ) : (
+            <PlaceSearch onPick={(p) => void saveAddress(p)} />
+          )}
+          <p className="mt-1 text-xs text-ink-3">Podľa nej ti ukážeme najbližšie veci a predvyplníme adresu doručenia.</p>
+        </div>
+      </section>
+
+      <button className="btn btn-primary w-full sm:w-auto" disabled={busy}>{busy ? 'Ukladám…' : 'Uložiť zmeny'}</button>
     </form>
   );
 }

@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { parseBody } from '../middleware/validate.js';
 import { currentUser, requireAuth, signToken } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimit.js';
-import { conflict, forbidden, unauthorized } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, unauthorized } from '../lib/errors.js';
 import { env } from '../config/env.js';
 import { trackEvent } from '../services/events.js';
 import { privateUser } from '../lib/serialize.js';
@@ -20,8 +20,25 @@ export const phoneSchema = z
   .trim()
   .regex(/^\+?[0-9 ]{9,16}$/, 'Zadaj platné telefónne číslo, napr. +421 900 123 456.');
 
+export const nicknameSchema = z
+  .string({ required_error: 'Prezývka je povinná.' })
+  .trim()
+  .min(3, 'Prezývka musí mať aspoň 3 znaky.')
+  .max(24, 'Prezývka môže mať najviac 24 znakov.')
+  .regex(/^[A-Za-z0-9._-]+$/, 'Prezývka môže obsahovať len písmená bez diakritiky, čísla, bodku, pomlčku a podčiarkovník.');
+
+/** Case-insensitive uniqueness of nicknames. */
+export const assertNicknameFree = async (nickname: string, exceptUserId?: string) => {
+  const taken = await prisma.user.findFirst({
+    where: { nickname: { equals: nickname, mode: 'insensitive' }, ...(exceptUserId ? { id: { not: exceptUserId } } : {}) },
+    select: { id: true },
+  });
+  if (taken) throw badRequest('Táto prezývka je už obsadená. Vyber si inú.', [{ path: 'nickname', message: 'Prezývka je obsadená.' }]);
+};
+
 const registerSchema = z.object({
   name: z.string({ required_error: 'Meno je povinné.' }).trim().min(2, 'Meno musí mať aspoň 2 znaky.').max(80, 'Meno je príliš dlhé.'),
+  nickname: nicknameSchema,
   email: z.string({ required_error: 'E-mail je povinný.' }).trim().toLowerCase().email('Zadaj platný e-mail.').max(160),
   password: z
     .string({ required_error: 'Heslo je povinné.' })
@@ -43,10 +60,11 @@ router.post('/register', authLimiter, async (req, res) => {
   const data = parseBody(registerSchema, req);
   const exists = await prisma.user.findUnique({ where: { email: data.email } });
   if (exists) throw conflict('Účet s týmto e-mailom už existuje.');
+  await assertNicknameFree(data.nickname);
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
   const user = await applyConfiguredAdmin(
     await prisma.user.create({
-      data: { name: data.name, email: data.email, phone: data.phone, city: data.city, passwordHash, termsAcceptedAt: new Date() },
+      data: { name: data.name, nickname: data.nickname, email: data.email, phone: data.phone, city: data.city, passwordHash, termsAcceptedAt: new Date() },
     }),
   );
   await trackEvent('register');

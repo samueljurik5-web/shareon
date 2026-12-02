@@ -127,6 +127,8 @@ enum EvidenceKind {
 model User {
   id           String   @id @default(cuid())
   name         String
+  /// Public nickname (shown to others instead of the full name)
+  nickname     String?  @unique
   email        String   @unique
   passwordHash String
   phone        String

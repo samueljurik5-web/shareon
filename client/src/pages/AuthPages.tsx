@@ -64,7 +64,7 @@ export function RegisterPage() {
   const { register } = useAuth();
   const { toast } = useUi();
   const navigate = useNavigate();
-  const [f, setF] = useState({ name: '', email: '', password: '', phone: '', city: 'Košice' });
+  const [f, setF] = useState({ name: '', nickname: '', email: '', password: '', phone: '', city: 'Košice' });
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -74,6 +74,7 @@ export function RegisterPage() {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (f.name.trim().length < 2) errs.name = 'Meno musí mať aspoň 2 znaky.';
+    if (!/^[A-Za-z0-9._-]{3,24}$/.test(f.nickname.trim())) errs.nickname = 'Prezývka: 3–24 znakov, písmená bez diakritiky, čísla, bodka, pomlčka alebo podčiarkovník.';
     if (!/^\S+@\S+\.\S+$/.test(f.email)) errs.email = 'Zadaj platný e-mail.';
     if (f.password.length < 8) errs.password = 'Heslo musí mať aspoň 8 znakov.';
     else if (!/[A-Za-z]/.test(f.password) || !/[0-9]/.test(f.password)) errs.password = 'Heslo musí obsahovať písmeno aj číslo.';
@@ -100,7 +101,8 @@ export function RegisterPage() {
   return (
     <Shell title="Registrácia" subtitle="Vytvor si účet a začni požičiavať.">
       <form onSubmit={submit} noValidate className="space-y-4">
-        <TextField id="name" autoComplete="name" label="Meno a priezvisko" value={f.name} onChange={set('name')} error={errors.name} />
+        <TextField id="name" autoComplete="name" label="Meno a priezvisko" value={f.name} onChange={set('name')} error={errors.name} hint="Nezobrazuje sa verejne." />
+        <TextField id="nickname" autoComplete="username" label="Prezývka" value={f.nickname} onChange={set('nickname')} error={errors.nickname} hint="Ostatní uvidia len prezývku, napr. martin_ke." />
         <TextField id="email" type="email" autoComplete="email" label="E-mail" value={f.email} onChange={set('email')} error={errors.email} />
         <TextField id="password" type="password" autoComplete="new-password" label="Heslo" value={f.password} onChange={set('password')} error={errors.password} hint="Aspoň 8 znakov, písmeno a číslo." />
         <TextField id="phone" type="tel" autoComplete="tel" label="Telefón" value={f.phone} onChange={set('phone')} error={errors.phone} hint="Zobrazí sa len druhej strane po prijatí žiadosti." />

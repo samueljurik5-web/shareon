@@ -1,5 +1,6 @@
 import type { Item, ItemImage, Prisma, User } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { displayName } from '../lib/serialize.js';
 import { itemRatingsMap, userRatingsMap } from './stats.js';
 import { BLOCKING_RENTAL_STATUSES, isAvailableToday } from './availability.js';
 import { KOSICE_CENTER } from '../lib/districts.js';
@@ -8,11 +9,11 @@ import { addDaysToDate, todayLocal, zonedToUtc } from '../lib/time.js';
 
 export { BLOCKING_RENTAL_STATUSES };
 
-type ItemWithRelations = Item & { images: ItemImage[]; owner: Pick<User, 'id' | 'name' | 'city' | 'avatarUrl'> };
+type ItemWithRelations = Item & { images: ItemImage[]; owner: Pick<User, 'id' | 'name' | 'nickname' | 'city' | 'avatarUrl'> };
 
 export const itemInclude = {
   images: { orderBy: { position: 'asc' } },
-  owner: { select: { id: true, name: true, city: true, avatarUrl: true } },
+  owner: { select: { id: true, name: true, nickname: true, city: true, avatarUrl: true } },
 } satisfies Prisma.ItemInclude;
 
 /** Card-level serialization for lists. */
@@ -59,7 +60,7 @@ export const serializeItems = async (items: ItemWithRelations[], viewerId?: stri
     deactivatedByAdmin: i.deactivatedByAdmin,
     createdAt: i.createdAt,
     images: i.images.map((img) => ({ id: img.id, url: img.url })),
-    owner: { ...i.owner, rating: ownerRatings.get(i.ownerId) ?? { average: null, count: 0 } },
+    owner: { id: i.owner.id, name: displayName(i.owner), city: i.owner.city, avatarUrl: i.owner.avatarUrl, rating: ownerRatings.get(i.ownerId) ?? { average: null, count: 0 } },
     rating: itemRatings.get(i.id) ?? { average: null, count: 0 },
     isFavorite: favSet.has(i.id),
   }));

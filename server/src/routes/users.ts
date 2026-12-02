@@ -5,10 +5,10 @@ import { prisma } from '../lib/prisma.js';
 import { parseBody } from '../middleware/validate.js';
 import { currentUser, optionalAuth, requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
-import { privateUser, publicUser } from '../lib/serialize.js';
+import { brief, privateUser, publicUser, publicUserSelect } from '../lib/serialize.js';
 import { userRatingSummary, userRentalStats } from '../services/stats.js';
 import { itemInclude, serializeItems } from '../services/items.js';
-import { phoneSchema } from './auth.js';
+import { assertNicknameFree, nicknameSchema, phoneSchema } from './auth.js';
 import { uploadedImageUrl } from '../lib/validation.js';
 import { storage } from '../services/storage/index.js';
 import { latitude, longitude } from '../lib/geo.js';
@@ -18,6 +18,7 @@ const router = Router();
 const updateMeSchema = z
   .object({
     name: z.string().trim().min(2, 'Meno musí mať aspoň 2 znaky.').max(80),
+    nickname: nicknameSchema,
     phone: phoneSchema,
     city: z.string().trim().min(2, 'Zadaj mesto.').max(80),
     bio: z.string().trim().max(500, 'Popis môže mať najviac 500 znakov.').nullable(),
@@ -36,6 +37,7 @@ const updateMeSchema = z
 router.patch('/me', requireAuth, async (req, res) => {
   const user = currentUser(req);
   const data = parseBody(updateMeSchema, req);
+  if (data.nickname) await assertNicknameFree(data.nickname, user.id);
   if (data.avatarUrl && !(await storage.exists(data.avatarUrl))) throw badRequest('Fotografia neexistuje.');
   const updated = await prisma.user.update({ where: { id: user.id }, data });
   res.json({ user: privateUser(updated) });
@@ -77,13 +79,13 @@ router.get('/:id/reviews', async (req, res) => {
   const [reviews, summary] = await Promise.all([
     prisma.review.findMany({
       where: { targetId: param(req, 'id'), isHidden: false },
-      include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+      include: { author: { select: publicUserSelect } },
       orderBy: { createdAt: 'desc' },
       take: 100,
     }),
     userRatingSummary(param(req, 'id')),
   ]);
-  res.json({ summary, reviews });
+  res.json({ summary, reviews: reviews.map((r) => ({ ...r, author: brief(r.author) })) });
 });
 
 export default router;

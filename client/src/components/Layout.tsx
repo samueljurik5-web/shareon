@@ -59,10 +59,10 @@ export function Layout() {
                 )}
                 <NotificationsButton unread={user.unreadNotifications ?? 0} />
                 <Link to="/profile" className="hidden items-center gap-2 rounded-full bg-card py-1 pl-1 pr-3 text-sm font-semibold sm:flex" aria-label="Profil">
-                  <Avatar name={user.name} url={user.avatarUrl} size={30} />
-                  <span className="max-w-28 truncate lg:hidden xl:inline">{user.name.split(' ')[0]}</span>
+                  <Avatar name={user.displayName ?? user.name} url={user.avatarUrl} size={30} />
+                  <span className="max-w-28 truncate lg:hidden xl:inline">{user.displayName ?? user.name.split(' ')[0]}</span>
                 </Link>
-                <Link to="/profile" className="sm:hidden" aria-label="Profil"><Avatar name={user.name} url={user.avatarUrl} size={34} /></Link>
+                <Link to="/profile" className="sm:hidden" aria-label="Profil"><Avatar name={user.displayName ?? user.name} url={user.avatarUrl} size={34} /></Link>
                 <button className="btn btn-ghost btn-sm hidden lg:inline-flex" onClick={async () => { await logout(); navigate('/'); }} aria-label="Odhlásiť sa">
                   <LogOut className="h-4 w-4" aria-hidden />
                 </button>

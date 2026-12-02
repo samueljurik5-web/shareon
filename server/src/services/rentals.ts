@@ -15,6 +15,7 @@ import { isWithinReportWindow } from './reportWindow.js';
 import { deliveryFeeCents, itemPublicPoint, pointOf, roadKm, type Point } from '../lib/geo.js';
 import { toCents } from '../lib/money.js';
 import { createOffer } from './messages.js';
+import { displayName } from '../lib/serialize.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -225,7 +226,7 @@ export const createRentalRequest = async (renter: User, input: CreateRentalInput
       {
         type: 'RENTAL_REQUESTED',
         title: `Nová žiadosť o požičanie: ${item.title}`,
-        body: `${renter.name}: ${describePeriod(period)}`,
+        body: `${displayName(renter)}: ${describePeriod(period)}`,
         link: `/requests/${created.id}`,
       },
       tx,

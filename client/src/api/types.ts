@@ -16,6 +16,8 @@ export interface RatingSummary extends RatingShort { distribution: Record<'1' | 
 
 export interface Me {
   id: string; name: string; email: string; phone: string; city: string; bio: string | null; avatarUrl: string | null;
+  /** public nickname; displayName = what others see (nickname or "Martin K.") */
+  nickname?: string | null; displayName?: string;
   role: 'USER' | 'ADMIN'; isActive: boolean; createdAt: string;
   /** Own private home location (distances, delivery address) */
   address?: string | null; latitude?: number | null; longitude?: number | null;

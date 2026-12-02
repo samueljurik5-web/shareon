@@ -1,4 +1,5 @@
 import type { Prisma, ReportStatus, ReportType, User } from '@prisma/client';
+import { brief, publicUserSelect } from '../lib/serialize.js';
 import { prisma } from '../lib/prisma.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { notify, notifyAdmins } from './notifications.js';
@@ -86,9 +87,9 @@ export const loadReportForUser = async (reportId: string, user: User) => {
         },
       },
       item: { select: { id: true, title: true, replacementValueCents: true, images: { take: 1, orderBy: { position: 'asc' } } } },
-      reporter: { select: { id: true, name: true, avatarUrl: true } },
-      reportedUser: { select: { id: true, name: true, avatarUrl: true } },
-      evidence: { include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } },
+      reporter: { select: publicUserSelect },
+      reportedUser: { select: publicUserSelect },
+      evidence: { include: { author: { select: publicUserSelect } }, orderBy: { createdAt: 'asc' } },
       decisions: { include: { admin: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } },
     },
   });
@@ -103,15 +104,16 @@ export const serializeReport = (r: Awaited<ReturnType<typeof loadReportForUser>>
   id: r.id,
   rentalRequestId: r.rentalRequestId,
   item: r.item,
-  reporter: r.reporter,
-  reportedUser: r.reportedUser,
+  // Participants see each other's nickname; the admin also sees the full name.
+  reporter: r.reporter && { ...brief(r.reporter), ...(isAdmin ? { fullName: r.reporter.name } : {}) },
+  reportedUser: r.reportedUser && { ...brief(r.reportedUser), ...(isAdmin ? { fullName: r.reportedUser.name } : {}) },
   type: r.type,
   description: r.description,
   contactNote: r.contactNote,
   status: r.status,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
-  evidence: r.evidence,
+  evidence: r.evidence.map((e) => ({ ...e, author: brief(e.author) })),
   // Reservation details and contacts are for the admin only.
   rental:
     isAdmin && r.rentalRequest

@@ -19,7 +19,7 @@ import {
   partyRole,
 } from '../services/rentals.js';
 import { createReport } from '../services/reports.js';
-import { publicUser } from '../lib/serialize.js';
+import { brief, publicUser, publicUserSelect } from '../lib/serialize.js';
 import { PAYMENTS_SIMULATED_SK, PROTECTION_NOTICE_SK } from '../services/protection/index.js';
 import { trackEvent } from '../services/events.js';
 import { toDateOnlyString } from '../lib/dates.js';
@@ -59,8 +59,8 @@ router.post('/', async (req, res) => {
 
 const listInclude = {
   item: { select: { id: true, title: true, category: true, images: { take: 1, orderBy: { position: 'asc' as const } } } },
-  renter: { select: { id: true, name: true, avatarUrl: true } },
-  owner: { select: { id: true, name: true, avatarUrl: true } },
+  renter: { select: publicUserSelect },
+  owner: { select: publicUserSelect },
   reviews: { select: { id: true, type: true, authorId: true } },
   itemReview: { select: { id: true } },
 };
@@ -72,7 +72,7 @@ router.get('/sent', async (req, res) => {
     include: listInclude,
     orderBy: { createdAt: 'desc' },
   });
-  res.json({ rentalRequests: rentals });
+  res.json({ rentalRequests: rentals.map((r) => ({ ...r, renter: brief(r.renter), owner: brief(r.owner) })) });
 });
 
 router.get('/received', async (req, res) => {
@@ -82,7 +82,7 @@ router.get('/received', async (req, res) => {
     include: listInclude,
     orderBy: { createdAt: 'desc' },
   });
-  res.json({ rentalRequests: rentals });
+  res.json({ rentalRequests: rentals.map((r) => ({ ...r, renter: brief(r.renter), owner: brief(r.owner) })) });
 });
 
 router.get('/:id', async (req, res) => {
@@ -95,7 +95,7 @@ router.get('/:id', async (req, res) => {
       item: { include: { images: { orderBy: { position: 'asc' } } } },
       renter: true,
       owner: true,
-      handoverRecords: { include: { photos: true, user: { select: { id: true, name: true } } }, orderBy: { confirmedAt: 'asc' } },
+      handoverRecords: { include: { photos: true, user: { select: publicUserSelect } }, orderBy: { confirmedAt: 'asc' } },
       protection: true,
       reports: { select: { id: true, type: true, status: true, createdAt: true, reporterId: true } },
       reviews: { where: { isHidden: false } },
@@ -168,7 +168,7 @@ router.get('/:id', async (req, res) => {
       renter: party(full.renter),
       owner: party(full.owner),
       contactVisible: showContact,
-      handoverRecords: full.handoverRecords,
+      handoverRecords: full.handoverRecords.map((h) => ({ ...h, user: brief(h.user) })),
       protection: full.protection
         ? {
             ...full.protection,

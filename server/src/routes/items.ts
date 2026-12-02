@@ -15,7 +15,7 @@ import { itemRatingSummary, userRatingSummary } from '../services/stats.js';
 import { CATEGORIES, getSettings } from '../services/settings.js';
 import { calculatePriceForDays, calculateRentalPrice } from '../services/pricing.js';
 import { addDaysToDate, zonedToUtc } from '../lib/time.js';
-import { publicUser } from '../lib/serialize.js';
+import { brief, publicUser, publicUserSelect } from '../lib/serialize.js';
 import { notifyAdmins } from '../services/notifications.js';
 import { DISTRICT_NAMES } from '../lib/districts.js';
 import { latitude, longitude, pointOf, type Point } from '../lib/geo.js';
@@ -557,13 +557,13 @@ router.get('/:id/reviews', async (req, res) => {
   const [reviews, summary] = await Promise.all([
     prisma.itemReview.findMany({
       where: { itemId: param(req, 'id'), isHidden: false },
-      include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+      include: { author: { select: publicUserSelect } },
       orderBy: { createdAt: 'desc' },
       take: 100,
     }),
     itemRatingSummary(param(req, 'id')),
   ]);
-  res.json({ summary, reviews });
+  res.json({ summary, reviews: reviews.map((r) => ({ ...r, author: brief(r.author) })) });
 });
 
 export default router;
