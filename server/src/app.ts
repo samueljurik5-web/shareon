@@ -40,6 +40,8 @@ export const createApp = () => {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      // OpenStreetMap tiles are refused without a Referer (tile usage policy) – send just the origin.
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         directives: {
           'default-src': ["'self'"],

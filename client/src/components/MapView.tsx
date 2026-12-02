@@ -31,7 +31,7 @@ function useLeaflet(ref: React.RefObject<HTMLDivElement | null>, opts: { center:
       attributionControl: true,
     });
     m.attributionControl.setPrefix(false);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(m);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(m);
     setMap(m);
     return () => {
       m.remove();
