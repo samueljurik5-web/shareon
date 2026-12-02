@@ -47,7 +47,7 @@ describe('HomePage', () => {
     });
     renderHome();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Požičaj si to od suseda.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Nekupuj. Požičaj si.' })).toBeInTheDocument();
     expect(screen.getByText('Bez kaucie, na hodiny aj dni.')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Čo si chceš požičať?')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Veci v okolí' })).toBeInTheDocument();

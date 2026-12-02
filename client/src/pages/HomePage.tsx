@@ -75,7 +75,7 @@ export function HomePage() {
         />
         <div className="relative space-y-4 sm:space-y-5">
           <h1 id="hero-heading" className="max-w-[15rem] text-[1.6rem] font-extrabold leading-[1.1] tracking-tight text-ink sm:max-w-xl sm:text-4xl">
-            Požičaj si to od <span className="text-neon-blue">suseda</span>.
+            Nekupuj.{" "}<br /><span className="text-neon-blue">Požičaj si.</span>
           </h1>
           <p className="max-w-[13rem] text-sm text-ink-2 sm:max-w-md sm:text-lg">Bez kaucie, na hodiny aj dni.</p>
           <form onSubmit={onSearch} role="search" className="relative sm:max-w-xl">
