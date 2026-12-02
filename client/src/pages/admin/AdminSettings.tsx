@@ -63,7 +63,7 @@ export function AdminSettings() {
             <input type="checkbox" className="h-5 w-5 accent-[#42F5A7]" checked={s.platformFeeEnabled} onChange={(e) => set('platformFeeEnabled', e.target.checked)} />
             Poplatok platformy zapnutý
           </label>
-          <p className="text-xs text-ink-3">V testovacej verzii odporúčame poplatok vypnutý.</p>
+          <p className="text-xs text-ink-3">Na začiatok odporúčame poplatok vypnutý.</p>
         </section>
         <div className="lg:col-span-2">
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Ukladám…' : 'Uložiť nastavenia'}</button>

@@ -22,13 +22,12 @@ One web service serves both the API and the frontend, so there is a single URL a
 4. Click **Deploy Blueprint**. The first build takes ~3–5 minutes.
 5. Open `https://shareon.onrender.com` (or `https://shareon-xxxx.onrender.com` if the name is taken – shown in the dashboard).
 
-What happens on each start: `prisma migrate deploy` → demo seed **only if the database is empty** → start server.
+What happens on each start: `prisma migrate deploy` → startup data step (`prisma/seed-if-empty.ts`) → start server.
+The startup data step removes old sample data (sample listings and demo accounts – `isDemo` or `@example.sk` – with
+their requests, reviews and reports) and, on an empty database, creates only the admin account. It never adds demo data.
 
-Logins after the first deploy:
-- Admin: `admin@shareon.local` / the `SEED_ADMIN_PASSWORD` you entered
-- Demo users: `jana@example.sk`, `martin@example.sk`, … / `Heslo12345` (public demo accounts)
-
-To stop seeding demo data (e.g. before real users), set `DEMO_SEED_ON_EMPTY=false`.
+Login after the first deploy: `admin@shareon.local` / the `SEED_ADMIN_PASSWORD` you entered.
+For local development with demo data run `npm run db:seed --workspace server`.
 
 ## Environment variables
 
@@ -39,7 +38,6 @@ To stop seeding demo data (e.g. before real users), set `DEMO_SEED_ON_EMPTY=fals
 | `JWT_SECRET` | yes | random ≥ 32 chars (Render `generateValue`) |
 | `CLIENT_DIST_DIR` | yes (single service) | `../client/dist` |
 | `SEED_ADMIN_PASSWORD` | when demo seed runs | private, ≥ 12 chars |
-| `DEMO_SEED_ON_EMPTY` | no | `true` for demo, `false` for real use |
 | `NODE_VERSION` | yes on Render | `22` |
 | `RATE_LIMIT_ENABLED` | no | `true` |
 | `CORS_ORIGINS` | only if the frontend is hosted elsewhere | e.g. `https://shareon.vercel.app` |
@@ -91,9 +89,6 @@ functions), and Vercel has no built-in Postgres (it offers Neon via its marketpl
    Since this fix, `index.html` is sent with `Cache-Control: no-cache` and hashed assets are `immutable`, so new deploys are
    picked up on the next page load.
 3. **Data vs. code:** the database survives deploys. A database seeded before hourly rentals existed has only daily items
-   (the migration safely defaults existing items to daily-only). With `DEMO_SEED_ON_EMPTY=true`, the start step runs a
-   one-time **demo-data upgrade** (tracked in `AppSetting.demoDataVersion`) that enables hourly rental on the built-in
-   demo items owned by the demo accounts. Look for `[demo-data] upgraded to version 2` in the deploy log.
-   Real users' items are never changed – owners enable hourly rental in *Upraviť predmet → Spôsob prenájmu*.
+   (the migration safely defaults existing items to daily-only). Real users' items are never changed – owners enable hourly rental in *Upraviť predmet → Spôsob prenájmu*.
 4. **Migrations:** the deploy log must show either `Applying migration …` or `No pending migrations to apply` with
    `3 migrations found` (or more).

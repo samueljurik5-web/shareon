@@ -80,6 +80,6 @@ export const PROTECTION_NOTICE_SK =
   'Ochrana prenájmu je služba ShareOn, ktorá pomáha riešiť prípadné škody a spory. Každé hlásenie posudzuje tím ShareOn podľa pravidiel a dostupných dôkazov – náhrada nie je automatická ani garantovaná.';
 
 /** First public test version – payments are simulated. */
-export const MVP_NOTICE_SK = 'ShareOn je v prvej testovacej verzii. Pomôž nám ju zlepšiť svojou spätnou väzbou.';
+export const MVP_NOTICE_SK = 'Máš otázku alebo nápad? Napíš nám na shareon.samo@gmail.com.';
 export const PAYMENTS_SIMULATED_SK =
-  'V testovacej verzii ShareOn ešte nespracúva platby – cenu prenájmu zaplatíš majiteľovi pri odovzdaní a Ochranu prenájmu počas testovania neplatíš.';
+  'ShareOn zatiaľ nespracúva platby – cenu prenájmu zaplatíš majiteľovi pri odovzdaní a Ochranu prenájmu zatiaľ neplatíš.';

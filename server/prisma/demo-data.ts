@@ -1,4 +1,4 @@
-/* Demo-data facts shared by prisma/seed.ts (fresh DB) and prisma/seed-if-empty.ts (upgrades). */
+/* Demo-data facts shared by prisma/seed.ts (local development demo data). */
 import type { Category } from '@prisma/client';
 
 /** Bump when demo data needs a new one-time upgrade (tracked in AppSetting "demoDataVersion"). */

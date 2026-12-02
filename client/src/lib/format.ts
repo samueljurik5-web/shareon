@@ -98,13 +98,13 @@ export const RATING_LABELS: Record<number, string> = { 1: 'Veľmi zlé', 2: 'Sla
 export const PROTECTION_HINT = 'Chráni tvoj prenájom a pomáha riešiť prípadné škody alebo spory.';
 export const PROTECTION_NOTICE_SK =
   'Ochrana prenájmu je služba ShareOn, ktorá pomáha riešiť prípadné škody a spory. Každé hlásenie posudzuje tím ShareOn podľa pravidiel a dostupných dôkazov – náhrada nie je automatická ani garantovaná.';
-export const PAYMENTS_SIMULATED = 'V testovacej verzii ShareOn ešte nespracúva platby – cenu prenájmu zaplatíš majiteľovi pri odovzdaní a Ochranu prenájmu počas testovania neplatíš.';
-export const MVP_NOTICE = 'ShareOn je v prvej testovacej verzii. Pomôž nám ju zlepšiť svojou spätnou väzbou.';
+export const PAYMENTS_SIMULATED = 'ShareOn zatiaľ nespracúva platby – cenu prenájmu zaplatíš majiteľovi pri odovzdaní a Ochranu prenájmu zatiaľ neplatíš.';
+export const MVP_NOTICE = 'Máš otázku alebo nápad? Napíš nám na shareon.samo@gmail.com.';
 export const DAMAGE_DISCLAIMER =
   'ShareOn neposkytuje automatické rozhodnutie o škode ani automatickú náhradu. Prípad posudzuje administrátor podľa dostupných dôkazov a pravidiel platformy.';
 export const REPORT_WINDOW_TEXT = 'Problém nahlás najneskôr do 48 hodín po vrátení veci.';
 export const ADMIN_WARNING =
-  'Platby sú v testovacej verzii simulované. Pred spustením skutočných platieb musí byť nakonfigurovaný platobný poskytovateľ a právne schválené podmienky. Hlásenia sa nikdy neschvaľujú ani nevyplácajú automaticky.';
+  'Platby sú zatiaľ simulované. Pred spustením skutočných platieb musí byť nakonfigurovaný platobný poskytovateľ a právne schválené podmienky. Hlásenia sa nikdy neschvaľujú ani nevyplácajú automaticky.';
 
 export const EMPTY = {
   items: 'Zatiaľ tu nie sú žiadne predmety.',

@@ -99,9 +99,7 @@ export function Layout() {
           )}
         </nav>
         <p className="px-4">
-          {site.operatorName ? `${site.operatorName} · ` : ''}ShareOn – testovacia verzia · Košice · Bez kaucie, s Ochranou prenájmu v cene · Platby sú zatiaľ simulované
-          <span className="mx-2">·</span>
-          <span title="Verzia aplikácie (git commit)">verzia {__APP_VERSION__}</span>
+          {site.operatorName ? `${site.operatorName} · ` : ''}ShareOn · Košice · Bez kaucie, s Ochranou prenájmu v cene
         </p>
       </footer>
 

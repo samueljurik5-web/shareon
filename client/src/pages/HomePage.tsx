@@ -121,7 +121,7 @@ export function HomePage() {
           </div>
         ) : (
           <EmptyState
-            message={EMPTY_TEXT}
+            message={selected.length ? EMPTY_TEXT : 'Zatiaľ tu nie sú žiadne veci. Buď prvý, kto niečo pridá.'}
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 {selected.length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => select([])}>Zobraziť všetko</button>}

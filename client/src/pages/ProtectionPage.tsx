@@ -70,7 +70,7 @@ export function ProtectionPage() {
             'Náhrada škody nie je automatická ani garantovaná.',
             'Každé hlásenie posudzuje človek podľa pravidiel a dôkazov.',
             'Bez fotiek a včasného nahlásenia je posúdenie ťažšie.',
-            'V testovacej verzii platíš majiteľovi pri odovzdaní – ShareOn platby ešte nespracúva.',
+            'Cenu prenájmu platíš majiteľovi pri odovzdaní – ShareOn platby zatiaľ nespracúva.',
           ].map((t) => (
             <p key={t} className="flex gap-2 text-sm text-ink-2"><XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />{t}</p>
           ))}
@@ -86,7 +86,7 @@ export function ProtectionPage() {
           <li>Problémy rieš cez „Nahlásiť problém“ v aplikácii – najneskôr do 48 hodín po vrátení.</li>
           <li>{DAMAGE_DISCLAIMER}</li>
         </ol>
-        <p className="text-xs text-ink-3">{MVP_NOTICE} Právne dokumenty (VOP, ochrana osobných údajov) ešte neprešli odbornou právnou kontrolou.</p>
+        <p className="text-xs text-ink-3">{MVP_NOTICE}</p>
       </section>
       <Link to="/" className="btn btn-primary">Preskúmať veci na prenájom</Link>
     </div>

@@ -22,7 +22,7 @@ function LegalShell({ title, children }: { title: string; children: ReactNode })
     <article className="mx-auto max-w-3xl space-y-6 [&_h2]:text-lg [&_h2]:font-bold [&_li]:text-ink-2 [&_p]:text-ink-2 [&_section]:space-y-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
       <div>
         <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-sm text-ink-3">Platné od {VALID_FROM} · testovacia verzia ShareOn. Pred ostrým spustením prejdú dokumenty právnou kontrolou.</p>
+        <p className="mt-2 text-sm text-ink-3">Platné od {VALID_FROM}.</p>
       </div>
       {children}
     </article>
@@ -93,7 +93,7 @@ export function TermsPage() {
         <OperatorInfo />
         <p>
           ShareOn je platforma, ktorá spája ľudí, ktorí chcú vec požičať, s ľuďmi, ktorí si ju chcú požičať. ShareOn nie je stranou dohody o prenájme –
-          tá vzniká medzi majiteľom a nájomcom. Služba je v prvej testovacej verzii a môže sa meniť.
+          tá vzniká medzi majiteľom a nájomcom. Služba sa môže meniť a vylepšovať.
         </p>
       </section>
       <section>
@@ -109,7 +109,6 @@ export function TermsPage() {
         <ul>
           <li>Ponúkať môžeš len veci, ktoré vlastníš alebo máš právo požičať, sú bezpečné a v stave podľa popisu a fotiek.</li>
           <li>Zakázané sú najmä zbrane, nelegálne, nebezpečné alebo kradnuté veci a veci vyžadujúce osobitné povolenie.</li>
-          <li>Ponuky označené ako „Ukážka“ slúžia len na ukážku fungovania a nedajú sa prenajať.</li>
         </ul>
       </section>
       <section>
@@ -120,7 +119,7 @@ export function TermsPage() {
             Každý prenájom obsahuje Ochranu prenájmu – 10 % z ceny prenájmu, najmenej 0,50 € a najviac 5 €. Je to služba ShareOn, ktorá pomáha riešiť
             škody a spory – je to interná služba platformy a náhrada škody nie je automatická ani garantovaná.
           </li>
-          <li>V testovacej verzii ShareOn ešte nespracúva platby – cenu prenájmu platíš majiteľovi pri odovzdaní a Ochranu prenájmu počas testovania neplatíš.</li>
+          <li>ShareOn zatiaľ nespracúva platby – cenu prenájmu platíš majiteľovi pri odovzdaní a Ochranu prenájmu zatiaľ neplatíš.</li>
         </ul>
       </section>
       <section>

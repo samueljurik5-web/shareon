@@ -1,140 +1,78 @@
-/* Startup data step for disposable DEMO deployments (DEMO_SEED_ON_EMPTY=true):
- *  1. empty database   → run the full demo seed;
- *  2. existing demo DB → apply pending demo-data upgrades exactly once (tracked in AppSetting
- *     "demoDataVersion"). Only items owned by the built-in demo accounts are touched.
- * Never wipes or overwrites data of real users. */
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+/* Startup data step (runs before the server on every deploy):
+ *  - removes the old sample data: sample listings ("Ukážka") and demo accounts (isDemo or @example.sk),
+ *    together with everything tied to them (requests, reviews, reports, favourites, notifications);
+ *  - on an empty database creates only the admin account (from SEED_ADMIN_PASSWORD), no demo data.
+ * Real users, their listings and their rentals with each other are never touched.
+ * Errors are logged and never stop the server from starting. */
 import { PrismaClient } from '@prisma/client';
-import { DEMO_CATEGORY_MOVES, DEMO_DATA_VERSION, DEMO_OWNER_DISTRICTS, DEMO_PRICES } from './demo-data.js';
+import bcrypt from 'bcryptjs';
 
-const DEMO_EMAILS = [
-  'jana@example.sk',
-  'martin@example.sk',
-  'lucia@example.sk',
-  'peter@example.sk',
-  'zuzana@example.sk',
-  'tomas@example.sk',
-  'eva@example.sk',
-];
+export const removeDemoData = async (prisma: PrismaClient) => {
+  const users = await prisma.user.findMany({
+    where: { OR: [{ isDemo: true }, { email: { endsWith: '@example.sk' } }], role: { not: 'ADMIN' } },
+    select: { id: true },
+  });
+  const U = users.map((u) => u.id);
+  const items = await prisma.item.findMany({ where: { OR: [{ isDemo: true }, { ownerId: { in: U } }] }, select: { id: true } });
+  const I = items.map((i) => i.id);
+  if (!U.length && !I.length) return { users: 0, items: 0 };
 
-/** Rental-mode settings introduced with hourly rentals (mirrors prisma/seed.ts). */
-const HOURLY_DEMO_ITEMS: { title: string; hourly: number; daily: number | null; bufferHours?: number; value?: number }[] = [
-  { title: 'Plotostrih aku 18V', hourly: 2, daily: 7 },
-  { title: 'Vertikutátor elektrický', hourly: 3, daily: null },
-  { title: 'Príklepová vŕtačka Bosch-like 750W', hourly: 3, daily: 8, bufferHours: 1, value: 100 },
-  { title: 'Tlakový čistič 140 bar', hourly: 4, daily: 11, bufferHours: 1 },
-  { title: 'Prenosný projektor + plátno', hourly: 5, daily: 13 },
-];
+  const rentals = await prisma.rentalRequest.findMany({
+    where: { OR: [{ itemId: { in: I } }, { renterId: { in: U } }, { ownerId: { in: U } }] },
+    select: { id: true },
+  });
+  const R = rentals.map((r) => r.id);
+  const reports = await prisma.damageReport.findMany({
+    where: { OR: [{ rentalRequestId: { in: R } }, { itemId: { in: I } }, { reporterId: { in: U } }, { reportedUserId: { in: U } }] },
+    select: { id: true },
+  });
+  const D = reports.map((r) => r.id);
 
-const upgradeDemoData = async (prisma: PrismaClient) => {
-  const marker = await prisma.appSetting.findUnique({ where: { key: 'demoDataVersion' } });
-  const current = typeof marker?.value === 'number' ? marker.value : 1;
-  if (current >= DEMO_DATA_VERSION) {
-    console.info(`[demo-data] up to date (version ${current})`);
+  await prisma.$transaction([
+    prisma.adminDecision.deleteMany({ where: { reportId: { in: D } } }),
+    prisma.reportEvidence.deleteMany({ where: { OR: [{ reportId: { in: D } }, { authorId: { in: U } }] } }),
+    prisma.damageReport.deleteMany({ where: { id: { in: D } } }),
+    prisma.handoverPhoto.deleteMany({ where: { handoverRecord: { OR: [{ rentalRequestId: { in: R } }, { userId: { in: U } }] } } }),
+    prisma.handoverRecord.deleteMany({ where: { OR: [{ rentalRequestId: { in: R } }, { userId: { in: U } }] } }),
+    prisma.review.deleteMany({ where: { OR: [{ rentalRequestId: { in: R } }, { authorId: { in: U } }, { targetId: { in: U } }] } }),
+    prisma.itemReview.deleteMany({ where: { OR: [{ rentalRequestId: { in: R } }, { itemId: { in: I } }, { authorId: { in: U } }] } }),
+    prisma.protectionRecord.deleteMany({ where: { rentalRequestId: { in: R } } }),
+    prisma.protectionQuote.deleteMany({ where: { OR: [{ rentalRequestId: { in: R } }, { itemId: { in: I } }, { userId: { in: U } }] } }),
+    prisma.deposit.deleteMany({ where: { rentalRequestId: { in: R } } }),
+    prisma.notification.deleteMany({ where: { OR: [{ userId: { in: U } }, { link: { in: R.map((id) => `/requests/${id}`) } }] } }),
+    prisma.rentalRequest.deleteMany({ where: { id: { in: R } } }),
+    prisma.favorite.deleteMany({ where: { OR: [{ itemId: { in: I } }, { userId: { in: U } }] } }),
+    prisma.itemImage.deleteMany({ where: { itemId: { in: I } } }),
+    prisma.item.deleteMany({ where: { id: { in: I } } }),
+    prisma.user.deleteMany({ where: { id: { in: U } } }),
+  ]);
+  return { users: U.length, items: I.length };
+};
+
+const ensureAdmin = async (prisma: PrismaClient) => {
+  if ((await prisma.user.count()) > 0) return;
+  const password = process.env.SEED_ADMIN_PASSWORD ?? '';
+  if (password.length < 12) {
+    console.warn('[startup-data] empty database and no SEED_ADMIN_PASSWORD (min. 12 chars) – no admin created');
     return;
   }
-  const demoOwned = (title: string) => ({ title, owner: { email: { in: DEMO_EMAILS } } });
-  // v2: hourly rentals on selected demo items
-  if (current < 2) {
-    let updated = 0;
-    for (const d of HOURLY_DEMO_ITEMS) {
-      const res = await prisma.item.updateMany({
-        where: demoOwned(d.title),
-        data: {
-          hourlyRentalEnabled: true,
-          hourlyPriceCents: d.hourly * 100,
-          dailyRentalEnabled: d.daily != null,
-          dailyPriceCents: d.daily != null ? d.daily * 100 : null,
-          minRentalHours: 1,
-          maxRentalHours: 10,
-          availableFromTime: '08:00',
-          availableToTime: '20:00',
-          bufferHours: d.bufferHours ?? 0,
-          ...(d.value ? { replacementValueCents: d.value * 100 } : {}),
-        },
-      });
-      updated += res.count;
-    }
-    console.info(`[demo-data] v2: hourly rental enabled on ${updated} demo items`);
-  }
-  // v3: Košice districts (approximate distance) + new home page categories – only where still unset/unchanged
-  if (current < 3) {
-    let located = 0;
-    for (const [email, district] of Object.entries(DEMO_OWNER_DISTRICTS)) {
-      const res = await prisma.item.updateMany({ where: { owner: { email }, district: null }, data: { district } });
-      located += res.count;
-    }
-    let moved = 0;
-    for (const m of DEMO_CATEGORY_MOVES) {
-      const res = await prisma.item.updateMany({
-        where: { ...demoOwned(m.title), category: { in: ['LEISURE', 'OTHER'] } },
-        data: { category: m.category },
-      });
-      moved += res.count;
-    }
-    console.info(`[demo-data] v3: district set on ${located} demo items, ${moved} moved to new categories`);
-  }
-  // v4: realistic prices, every demo item rentable per hour and per day
-  if (current < 4) {
-    let repriced = 0;
-    for (const [title, p] of Object.entries(DEMO_PRICES)) {
-      const res = await prisma.item.updateMany({
-        where: demoOwned(title),
-        data: {
-          dailyRentalEnabled: true,
-          dailyPriceCents: p.daily * 100,
-          hourlyRentalEnabled: true,
-          hourlyPriceCents: p.hourly * 100,
-          minRentalHours: 1,
-          maxRentalHours: 10,
-          availableFromTime: '08:00',
-          availableToTime: '20:00',
-        },
-      });
-      repriced += res.count;
-    }
-    console.info(`[demo-data] v4: realistic prices on ${repriced} demo items`);
-  }
-  // v5: demo accounts and their listings become samples ("Ukážka"): no booking, no login in production,
-  //     existing sessions of demo accounts are revoked (the demo password is public).
-  if (current < 5) {
-    const users = await prisma.user.updateMany({
-      where: { email: { in: DEMO_EMAILS } },
-      data: { isDemo: true, tokenVersion: { increment: 1 } },
-    });
-    const items = await prisma.item.updateMany({ where: { owner: { email: { in: DEMO_EMAILS } } }, data: { isDemo: true } });
-    console.info(`[demo-data] v5: ${users.count} demo accounts locked, ${items.count} listings marked as samples`);
-  }
-  await prisma.appSetting.upsert({
-    where: { key: 'demoDataVersion' },
-    create: { key: 'demoDataVersion', value: DEMO_DATA_VERSION },
-    update: { value: DEMO_DATA_VERSION },
+  await prisma.user.create({
+    data: { name: 'ShareOn Admin', email: 'admin@shareon.local', phone: '+421 900 000 000', city: 'Košice', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 12) },
   });
-  console.info(`[demo-data] upgraded to version ${DEMO_DATA_VERSION}`);
+  console.info('[startup-data] admin account created');
 };
 
 const run = async () => {
-  if (process.env.DEMO_SEED_ON_EMPTY !== 'true') return;
   const prisma = new PrismaClient();
   try {
-    const users = await prisma.user.count();
-    if (users > 0) {
-      console.info(`[seed-if-empty] database has ${users} users – skipping demo seed`);
-      await upgradeDemoData(prisma);
-      return;
-    }
+    const removed = await removeDemoData(prisma);
+    if (removed.users || removed.items) console.info(`[startup-data] removed ${removed.items} sample listings and ${removed.users} demo accounts`);
+    await ensureAdmin(prisma);
+  } catch (e) {
+    console.error('[startup-data] failed (server starts anyway):', e instanceof Error ? e.message : e);
   } finally {
     await prisma.$disconnect();
   }
-  console.info('[seed-if-empty] empty database – inserting demo data');
-  const seed = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seed.js');
-  const res = spawnSync(process.execPath, [seed], { stdio: 'inherit', env: { ...process.env, ALLOW_SEED: 'true' } });
-  if (res.status !== 0) process.exit(res.status ?? 1);
 };
 
-run().catch((e) => {
-  console.error('[seed-if-empty] failed:', e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+if (process.argv[1]?.includes('seed-if-empty')) void run();

@@ -15,7 +15,7 @@ const router = Router();
 router.use(requireAuth, requireAdmin);
 
 export const ADMIN_WARNING =
-  'Platby sú v testovacej verzii simulované. Pred spustením skutočných platieb musí byť nakonfigurovaný platobný poskytovateľ a právne schválené podmienky. Hlásenia sa nikdy neschvaľujú ani nevyplácajú automaticky.';
+  'Platby sú zatiaľ simulované. Pred spustením skutočných platieb musí byť nakonfigurovaný platobný poskytovateľ a právne schválené podmienky. Hlásenia sa nikdy neschvaľujú ani nevyplácajú automaticky.';
 
 const listQuery = z.object({
   q: z.string().trim().max(100).optional(),
