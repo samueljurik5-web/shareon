@@ -66,35 +66,49 @@ export interface ChatMessage {
 
 export const supportConfigured = () => Boolean(env.GEMINI_API_KEY);
 
+/** Models tried in order: the configured one, then stable fallbacks (a retired model name answers 404). */
+const modelsToTry = () => [...new Set([env.GEMINI_MODEL.trim(), 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean))];
+
+const unavailable = (detail: string) =>
+  new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník teraz neodpovedá (${detail}). Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
+
 /** Sends the conversation to Gemini and returns the assistant's reply. */
 export const askSupport = async (messages: ChatMessage[], fetchImpl: typeof fetch = fetch): Promise<string> => {
-  if (!env.GEMINI_API_KEY) {
+  // Keys pasted into a dashboard often carry a trailing space or newline, which breaks the HTTP header.
+  const key = env.GEMINI_API_KEY?.trim();
+  if (!key) {
     throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník je teraz nedostupný. Napíš nám na ${CONTACT_EMAIL}.`);
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`;
-  let res: Response;
-  try {
-    res = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
-        generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-  } catch {
-    throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník teraz neodpovedá. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
+    generationConfig: { temperature: 0.3, maxOutputTokens: 2048 },
+  });
+  let lastStatus = 0;
+  for (const model of modelsToTry()) {
+    let res: Response;
+    try {
+      res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body,
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      console.error('[support] Gemini request failed', model, e instanceof Error ? e.message : e);
+      throw unavailable('spojenie');
+    }
+    if (res.ok) {
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+      return text || `Na toto ti neviem odpovedať. Napíš nám na ${CONTACT_EMAIL}.`;
+    }
+    lastStatus = res.status;
+    console.error('[support] Gemini error', model, res.status, (await res.text().catch(() => '')).slice(0, 300));
+    if (res.status === 429) {
+      throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník má teraz veľa otázok. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
+    }
+    if (res.status !== 404) break; // only an unknown model is worth retrying with another one
   }
-  if (!res.ok) {
-    console.error('[support] Gemini error', res.status, (await res.text().catch(() => '')).slice(0, 300));
-    const busy = res.status === 429;
-    throw new AppError(503, 'SUPPORT_UNAVAILABLE', busy
-      ? `Pomocník má teraz veľa otázok. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`
-      : `Pomocník teraz neodpovedá. Napíš nám na ${CONTACT_EMAIL}.`);
-  }
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
-  return text || `Na toto ti neviem odpovedať. Napíš nám na ${CONTACT_EMAIL}.`;
+  throw unavailable(`kód ${lastStatus}`);
 };

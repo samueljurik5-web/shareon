@@ -43,4 +43,22 @@ describe('AI help chat', () => {
     const res = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ahoj' }] }).expect(503);
     expect(res.body.error.message).toContain('veľa otázok');
   });
+
+  it('trims the key, falls back to another model on 404 and shows the error code otherwise', async () => {
+    mutableEnv.GEMINI_API_KEY = ' test-key\n';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('no model', { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 }));
+    const ok = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ahoj' }] }).expect(200);
+    expect(ok.body.reply).toBe('OK');
+    expect(fetchMock.mock.calls[1][0]).toContain('gemini-2.5-flash');
+    expect(((fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
+
+    fetchMock.mockReset().mockResolvedValue(new Response('denied', { status: 403 }));
+    const bad = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ahoj' }] }).expect(503);
+    expect(bad.body.error.message).toContain('kód 403');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
