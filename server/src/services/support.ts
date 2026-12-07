@@ -1,0 +1,100 @@
+/* AI help chat ("Pomoc") – answers questions about ShareOn only from the knowledge below.
+ * Uses the Google Gemini API (free tier). The chat never receives account data: only the
+ * questions typed into the chat are sent, and users are told not to type personal data there. */
+import { env } from '../config/env.js';
+import { AppError } from '../lib/errors.js';
+
+export const CONTACT_EMAIL = 'shareon.samo@gmail.com';
+
+export const SUPPORT_KNOWLEDGE = `
+O SHAREON
+- ShareOn (shareon.sk) je slovenská platforma na požičiavanie vecí medzi ľuďmi. Začíname v Košiciach.
+- Požičiavajú sa len tieto kategórie: Náradie, Záhradné náradie, Šport a kemping.
+- ShareOn je sprostredkovateľ: nie je vlastník vecí ani poisťovňa. Zmluva o prenájme vzniká medzi majiteľom a nájomcom.
+
+ÚČET A PROFIL
+- Registrácia: meno, prezývka (3–24 znakov: písmená bez diakritiky, čísla, . _ -), e-mail, telefón, mesto, heslo (min. 8 znakov, aspoň jedno písmeno a jedno číslo), súhlas s podmienkami. Vek 18+.
+- Ostatní vidia len prezývku, fotku, mesto, hodnotenia a štatistiky. E-mail a telefón dostane druhá strana až po prijatí žiadosti.
+- Profilovú fotku pridáš v Profile ťuknutím na ikonu fotoaparátu. Údaje meníš v Profil → Nastavenia.
+- Domáca adresa (nepovinná) slúži na zobrazenie najbližších vecí a predvyplnenie doručenia.
+- Funkcia „zabudnuté heslo“ zatiaľ nie je. Pri probléme s prihlásením napíš na ${CONTACT_EMAIL}.
+
+AKO SI POŽIČAŤ
+1. Nájdi vec – vyhľadávanie, kategórie alebo mapa (ukazuje veci najbližšie k tebe).
+2. Vyber hodiny alebo dni a pošli majiteľovi žiadosť. Cenu vidíš vopred. Pri dňoch sa rátajú začiatočný aj koncový deň (12.–14. október = 3 dni).
+3. V chate sa s majiteľom dohodneš; môžeš mu poslať aj vlastnú cenovú ponuku.
+4. Majiteľ žiadosť prijme alebo odmietne. Po prijatí uvidíte navzájom kontakty.
+5. Odovzdanie: osobné vyzdvihnutie alebo doručenie (ak ho majiteľ ponúka, môže si zaň účtovať poplatok). Pri odovzdaní aj vrátení zdokumentujte stav veci fotkami v aplikácii.
+6. Po vrátení sa navzájom ohodnoťte.
+
+AKO POŽIČAŤ SVOJU VEC
+- Profil → Predmety → „Pridať vec“ (alebo tlačidlo Pridať). Vyplň názov, kategóriu, popis (min. 20 znakov), fotky, cenu za deň a/alebo hodinu, dostupnosť, miesto na mape a spôsob odovzdania.
+- Ponúkať môžeš len veci, ktoré vlastníš alebo máš právo požičať, bezpečné a v stave podľa popisu. Zakázané sú zbrane, nelegálne, nebezpečné, kradnuté veci a veci vyžadujúce povolenie.
+- Žiadosť môžeš odmietnuť – sám rozhoduješ, komu požičiaš.
+
+CENA, KAUCIA A PLATBA
+- Žiadna kaucia ani záloha.
+- Ochrana prenájmu: 10 % z ceny prenájmu, najmenej 0,50 €, najviac 5 €. Je to interná služba ShareOn, ktorá pomáha riešiť škody a spory. NIE JE to poistenie a náhrada škody nie je automatická ani garantovaná.
+- ShareOn zatiaľ nespracúva platby: cenu prenájmu zaplatíš majiteľovi pri odovzdaní a Ochranu prenájmu zatiaľ neplatíš.
+
+ŠKODA, NEVRÁTENIE, SPOR
+- Problém nahlás v detaile žiadosti cez „Nahlásiť problém“ najneskôr do 48 hodín po vrátení. Prilož fotky a popis.
+- Hlásenie posúdi tím ShareOn podľa fotiek pred a po prenájme a vyjadrení oboch strán; môže si vyžiadať ďalšie informácie.
+- ShareOn pomáha so sporom, ale nerozhoduje s konečnou platnosťou a nevypláca náhrady. Za škodu počas prenájmu zodpovedá nájomca podľa zákona.
+- Pri krádeži alebo trestnom čine kontaktuj políciu.
+
+KONTAKT
+- Ostatné otázky, chyby v aplikácii, zrušenie účtu, ochrana osobných údajov: ${CONTACT_EMAIL}
+`.trim();
+
+const SYSTEM_PROMPT = `Si „Pomocník ShareOn“, zákaznícka podpora aplikácie ShareOn.
+Pravidlá:
+- Odpovedaj po slovensky (ak píše po česky alebo anglicky, odpovedz v jeho jazyku), stručne a priateľsky, najviac 5 viet alebo krátky zoznam krokov.
+- Odpovedaj LEN podľa informácií nižšie. Nič si nevymýšľaj – žiadne ceny, funkcie, termíny ani sľuby, ktoré tam nie sú.
+- Ak odpoveď nepoznáš, alebo ide o konkrétny spor, škodu, platbu, prihlásenie do účtu či zrušenie účtu, odporuč „Nahlásiť problém“ v detaile žiadosti alebo e-mail ${CONTACT_EMAIL}.
+- Nikdy nepýtaj heslo, číslo karty ani iné osobné údaje. Ak ich niekto pošle, upozorni ho, aby ich sem nepísal.
+- Nehovor o Ochrane prenájmu ako o poistení. Nedávaj právne rady – pri právnych otázkach odporuč právnika.
+- Na otázky mimo ShareOn zdvorilo odpovedz, že pomáhaš len s ShareOn.
+
+INFORMÁCIE O SHAREON:
+${SUPPORT_KNOWLEDGE}`;
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export const supportConfigured = () => Boolean(env.GEMINI_API_KEY);
+
+/** Sends the conversation to Gemini and returns the assistant's reply. */
+export const askSupport = async (messages: ChatMessage[], fetchImpl: typeof fetch = fetch): Promise<string> => {
+  if (!env.GEMINI_API_KEY) {
+    throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník je teraz nedostupný. Napíš nám na ${CONTACT_EMAIL}.`);
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`;
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
+        generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník teraz neodpovedá. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
+  }
+  if (!res.ok) {
+    console.error('[support] Gemini error', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    const busy = res.status === 429;
+    throw new AppError(503, 'SUPPORT_UNAVAILABLE', busy
+      ? `Pomocník má teraz veľa otázok. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`
+      : `Pomocník teraz neodpovedá. Napíš nám na ${CONTACT_EMAIL}.`);
+  }
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+  return text || `Na toto ti neviem odpovedať. Napíš nám na ${CONTACT_EMAIL}.`;
+};

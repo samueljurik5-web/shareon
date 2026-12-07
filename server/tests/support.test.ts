@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from './helpers.js';
+import { env } from '../src/config/env.js';
+
+const mutableEnv = env as { GEMINI_API_KEY?: string };
+
+describe('AI help chat', () => {
+  afterEach(() => {
+    mutableEnv.GEMINI_API_KEY = undefined;
+    vi.restoreAllMocks();
+  });
+
+  it('without an API key it reports unavailable and points to e-mail', async () => {
+    expect((await api().get('/api/support/status').expect(200)).body).toEqual({ available: false });
+    const res = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ako pridám vec?' }] }).expect(503);
+    expect(res.body.error.message).toContain('shareon.samo@gmail.com');
+  });
+
+  it('sends the conversation with ShareOn rules to Gemini and returns the reply', async () => {
+    mutableEnv.GEMINI_API_KEY = 'test-key';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Klikni na Pridať vec.' }] } }] }), { status: 200 }),
+    );
+    const res = await api()
+      .post('/api/support/chat')
+      .send({ messages: [{ role: 'user', text: 'Ahoj' }, { role: 'assistant', text: 'Ahoj, ako pomôžem?' }, { role: 'user', text: 'Ako pridám vec?' }] })
+      .expect(200);
+    expect(res.body.reply).toBe('Klikni na Pridať vec.');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('generativelanguage.googleapis.com');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
+    const body = JSON.parse(String(init.body));
+    expect(body.systemInstruction.parts[0].text).toContain('Ochrana prenájmu');
+    expect(body.contents.map((c: { role: string }) => c.role)).toEqual(['user', 'model', 'user']);
+  });
+
+  it('validates input and maps provider errors to a friendly message', async () => {
+    mutableEnv.GEMINI_API_KEY = 'test-key';
+    await api().post('/api/support/chat').send({ messages: [] }).expect(400);
+    await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'x'.repeat(1001) }] }).expect(400);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('quota', { status: 429 }));
+    const res = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ahoj' }] }).expect(503);
+    expect(res.body.error.message).toContain('veľa otázok');
+  });
+});

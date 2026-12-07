@@ -27,6 +27,9 @@ const schema = z.object({
   MAIL_FROM: z.string().optional(),
   /** Comma-separated e-mails of accounts that are admins (set in Render). Applied at login and registration. */
   ADMIN_EMAILS: z.string().optional(),
+  /** AI help chat (optional). Free key from Google AI Studio; without it the chat points users to e-mail. */
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-flash-latest'),
   /** Public URL used in e-mail links; Render sets RENDER_EXTERNAL_URL automatically. */
   PUBLIC_APP_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),

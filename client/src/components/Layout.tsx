@@ -1,3 +1,4 @@
+import { SupportChat } from './SupportChat';
 import { BarChart3, Bell, Home, MapPin, Plus, Search, ClipboardList, User, ShieldCheck, LogOut, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -104,6 +105,7 @@ export function Layout() {
       </footer>
 
       <BottomNav />
+      <SupportChat />
     </div>
   );
 }

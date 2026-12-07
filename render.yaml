@@ -31,5 +31,7 @@ services:
         value: ../client/dist          # Express serves the React build → one URL, no CORS
       - key: STORAGE_PROVIDER
         value: database               # photos in Neon – the server disk is wiped on every deploy
+      - key: GEMINI_API_KEY
+        sync: false                    # free key from Google AI Studio – powers the "Pomoc" AI chat (optional)
       - key: RATE_LIMIT_ENABLED
         value: "true"

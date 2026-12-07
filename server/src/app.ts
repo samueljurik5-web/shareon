@@ -18,6 +18,7 @@ import adminRoutes from './routes/admin.js';
 import uploadRoutes from './routes/uploads.js';
 import notificationRoutes from './routes/notifications.js';
 import settingsRoutes from './routes/settings.js';
+import supportRoutes from './routes/support.js';
 import launchRoutes from './routes/launch.js';
 import pricingRoutes from './routes/pricing.js';
 
@@ -116,6 +117,7 @@ export const createApp = () => {
   app.use('/api/settings', settingsRoutes);
   app.use('/api/launch', launchRoutes);
   app.use('/api/pricing', pricingRoutes);
+  app.use('/api/support', supportRoutes);
   app.use('/api', notFoundHandler);
 
   // Optional: serve the built React app from the same origin (single-service hosting, no CORS needed).
