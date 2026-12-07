@@ -27,7 +27,7 @@ const router = Router();
 const RENTED_STATUSES = ['ACCEPTED', 'ACTIVE', 'RETURN_PENDING', 'RETURNED', 'DISPUTED', 'COMPLETED'] as const;
 
 const categoryEnum = z.enum(ACTIVE_CATEGORIES, {
-  errorMap: () => ({ message: 'Vyber kategóriu: náradie, záhradné náradie alebo šport.' }),
+  errorMap: () => ({ message: 'Vyber kategóriu: náradie, záhradné náradie alebo šport a kemping.' }),
 });
 const conditionEnum = z.enum(['NEW', 'VERY_GOOD', 'GOOD', 'USED', 'WORN'], {
   errorMap: () => ({ message: 'Vyber stav predmetu.' }),

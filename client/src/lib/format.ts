@@ -21,7 +21,7 @@ export const addDaysIso = (iso: string, days: number) => {
 export const ACTIVE_CATEGORIES: Category[] = ['WORKSHOP', 'GARDEN', 'SPORT'];
 export const CATEGORY_LABELS: Record<Category, string> = {
   GARDEN: 'Záhradné náradie',
-  SPORT: 'Športové vybavenie',
+  SPORT: 'Šport a kemping',
   WORKSHOP: 'Náradie',
   LEISURE: 'Voľný čas',
   ELECTRONICS: 'Technika',

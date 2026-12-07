@@ -48,8 +48,8 @@ describe('HomePage', () => {
     renderHome();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Nekupuj. Požičaj si.' })).toBeInTheDocument();
-    expect(screen.getByText('Náradie a športové vybavenie od ľudí v okolí. Bez kaucie, na hodiny aj dni.')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Vŕtačka, bicykel, kosačka…')).toBeInTheDocument();
+    expect(screen.getByText('Náradie, šport a kemping od ľudí v okolí. Bez kaucie, na hodiny aj dni.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Vŕtačka, bicykel, stan…')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Veci v okolí' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ako to funguje' })).toBeInTheDocument();
     expect(screen.getByTestId('map')).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe('HomePage', () => {
     expect(await screen.findByText('Zatiaľ tu nie sú žiadne veci. Skús inú kategóriu alebo pridaj prvú vec.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Náradie' })).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Šport' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Šport a kemping' }));
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=SPORT'));
     expect(screen.getByRole('button', { name: 'Náradie' })).toHaveAttribute('aria-pressed', 'false');
 
