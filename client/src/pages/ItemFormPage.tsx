@@ -7,7 +7,7 @@ import { PhotoUploader } from '../components/PhotoUploader';
 import { PriceBreakdown } from '../components/PriceBreakdown';
 import { ProtectionNotice } from '../components/ProtectionNotice';
 import { ErrorState, Spinner } from '../components/States';
-import { addDaysIso, CATEGORY_LABELS, CONDITION_LABELS, daysLabel, formatEur, hoursLabel, todayIso } from '../lib/format';
+import { ACTIVE_CATEGORIES, addDaysIso, CATEGORY_LABELS, CONDITION_LABELS, daysLabel, formatEur, hoursLabel, todayIso } from '../lib/format';
 import { useUi } from '../context/UiContext';
 import { useAuth } from '../context/AuthContext';
 import { track } from '../lib/track';
@@ -61,7 +61,7 @@ export function ItemFormPage() {
   const { toast } = useUi();
   const { user } = useAuth();
   const [form, setForm] = useState<FormState>({
-    title: '', category: 'GARDEN', description: '', city: user?.city ?? 'Košice', district: '', condition: 'GOOD',
+    title: '', category: 'WORKSHOP', description: '', city: user?.city ?? 'Košice', district: '', condition: 'GOOD',
     rentalAvailability: 'DAILY', dailyPrice: '', hourlyPrice: '', minRentalHours: '1', maxRentalHours: '8', minRentalDays: '1', maxRentalDays: '14',
     availableFromTime: '08:00', availableToTime: '20:00', bufferHours: '0',
     availableFrom: todayIso(), availableTo: addDaysIso(todayIso(), 365), replacementValue: '', serialNote: '', images: [],
@@ -223,7 +223,8 @@ export function ItemFormPage() {
           <TextField id="title" label="Čo požičiavaš" placeholder="napr. Vŕtačka Bosch" value={form.title} onChange={(e) => set('title', e.target.value)} error={errors.title} maxLength={100} required />
           <div className="grid grid-cols-2 gap-3">
             <SelectField id="category" label="Kategória" value={form.category} onChange={(e) => set('category', e.target.value as Category)} error={errors.category}>
-              {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {!ACTIVE_CATEGORIES.includes(form.category) && <option value={form.category} disabled>{CATEGORY_LABELS[form.category]} – už sa neponúka</option>}
+              {ACTIVE_CATEGORIES.map((k) => <option key={k} value={k}>{CATEGORY_LABELS[k]}</option>)}
             </SelectField>
             <SelectField id="condition" label="Stav" value={form.condition} onChange={(e) => set('condition', e.target.value as Condition)} error={errors.condition}>
               {Object.entries(CONDITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

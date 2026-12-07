@@ -1,4 +1,4 @@
-import { ArrowRight, Bike, Map as MapIcon, Hammer, LayoutGrid, Laptop, PackagePlus, Search, Sofa, Sparkles, Sprout, Tent, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bike, Map as MapIcon, Hammer, LayoutGrid, PackagePlus, Search, Sprout, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { get } from '../api/client';
@@ -17,13 +17,9 @@ type ListRes = { items: Item[]; total: number };
 /** One filter row – each chip maps to one or more item categories. */
 const FILTERS: { label: string; categories: Category[]; icon: LucideIcon }[] = [
   { label: 'Všetko', categories: [], icon: LayoutGrid },
-  { label: 'Dielňa', categories: ['WORKSHOP'], icon: Hammer },
+  { label: 'Náradie', categories: ['WORKSHOP'], icon: Hammer },
   { label: 'Záhrada', categories: ['GARDEN'], icon: Sprout },
   { label: 'Šport', categories: ['SPORT'], icon: Bike },
-  { label: 'Technika', categories: ['ELECTRONICS'], icon: Laptop },
-  { label: 'Domácnosť', categories: ['HOUSEHOLD'], icon: Sofa },
-  { label: 'Voľný čas', categories: ['LEISURE'], icon: Tent },
-  { label: 'Ostatné', categories: ['OTHER'], icon: Sparkles },
 ];
 
 /** Items in the main section: mobile 4 rows of 2, md 2 rows of 3, lg 2 rows of 4. */
@@ -77,7 +73,7 @@ export function HomePage() {
           <h1 id="hero-heading" className="max-w-[15rem] text-[1.6rem] font-extrabold leading-[1.1] tracking-tight text-ink sm:max-w-xl sm:text-4xl">
             Nekupuj.{" "}<br /><span className="text-neon-blue">Požičaj si.</span>
           </h1>
-          <p className="max-w-[13rem] text-sm text-ink-2 sm:max-w-md sm:text-lg">Bez kaucie, na hodiny aj dni.</p>
+          <p className="max-w-[13rem] text-sm text-ink-2 sm:max-w-md sm:text-lg">Náradie a športové vybavenie od ľudí v okolí. Bez kaucie, na hodiny aj dni.</p>
           <form onSubmit={onSearch} role="search" className="relative sm:max-w-xl">
             <label htmlFor="home-search" className="sr-only">Čo si chceš požičať?</label>
             <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" aria-hidden />
@@ -86,7 +82,7 @@ export function HomePage() {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Čo si chceš požičať?"
+              placeholder="Vŕtačka, bicykel, kosačka…"
               className="input h-14 rounded-full pr-28 text-base"
               style={{ paddingLeft: '3.25rem' }}
             />

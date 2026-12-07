@@ -6,7 +6,7 @@ import { distanceFromCenterKm } from '../src/lib/districts.js';
 
 const itemPayload = (extra: object = {}) => ({
   title: 'Projektor Full HD',
-  category: 'ELECTRONICS',
+  category: 'SPORT',
   description: 'Projektor s HDMI káblom, vhodný na prezentácie aj letné kino.',
   dailyRentalEnabled: true,
   dailyPrice: 9,
@@ -33,9 +33,20 @@ describe('home page listing API', () => {
     expect(tools.body.items.map((i: { category: string }) => i.category).sort()).toEqual(['GARDEN', 'WORKSHOP']);
     const single = await api().get('/api/items?category=SPORT').expect(200);
     expect(single.body.total).toBe(1);
-    const none = await api().get('/api/items?category=HOUSEHOLD').expect(200);
-    expect(none.body.items).toEqual([]);
+    await api().get('/api/items?category=HOUSEHOLD').expect(400);
     await api().get('/api/items?category=WEAPONS').expect(400);
+  });
+
+  it('only offers tools and sports equipment: other categories are hidden and cannot be listed', async () => {
+    const { user, auth } = await createUser();
+    await createItem(user.id, { category: 'WORKSHOP' });
+    await createItem(user.id, { category: 'ELECTRONICS' });
+    const all = await api().get('/api/items').expect(200);
+    expect(all.body.items.map((i: { category: string }) => i.category)).toEqual(['WORKSHOP']);
+    const res = await api().post('/api/items').set(auth).send(itemPayload({ category: 'HOUSEHOLD' })).expect(400);
+    expect(JSON.stringify(res.body)).toContain('category');
+    const ok = await api().post('/api/items').set(auth).send(itemPayload({ category: 'GARDEN', district: 'Sever' }));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
   });
 
   it('sorts "popular" by actual rentals, newest first among equals', async () => {

@@ -12,7 +12,7 @@ import { toCents } from '../lib/money.js';
 import { storage } from '../services/storage/index.js';
 import { BLOCKING_RENTAL_STATUSES, itemInclude, locationFields, serializeItems } from '../services/items.js';
 import { itemRatingSummary, userRatingSummary } from '../services/stats.js';
-import { CATEGORIES, getSettings } from '../services/settings.js';
+import { ACTIVE_CATEGORIES, getSettings } from '../services/settings.js';
 import { calculatePriceForDays, calculateRentalPrice } from '../services/pricing.js';
 import { addDaysToDate, zonedToUtc } from '../lib/time.js';
 import { brief, publicUser, publicUserSelect } from '../lib/serialize.js';
@@ -26,8 +26,8 @@ const router = Router();
 /** Rentals that actually happened (or are happening) – used for the "popular" sort. */
 const RENTED_STATUSES = ['ACCEPTED', 'ACTIVE', 'RETURN_PENDING', 'RETURNED', 'DISPUTED', 'COMPLETED'] as const;
 
-const categoryEnum = z.enum(CATEGORIES, {
-  errorMap: () => ({ message: 'Vyber kategóriu.' }),
+const categoryEnum = z.enum(ACTIVE_CATEGORIES, {
+  errorMap: () => ({ message: 'Vyber kategóriu: náradie, záhradné náradie alebo šport.' }),
 });
 const conditionEnum = z.enum(['NEW', 'VERY_GOOD', 'GOOD', 'USED', 'WORN'], {
   errorMap: () => ({ message: 'Vyber stav predmetu.' }),
@@ -184,7 +184,7 @@ const listQuery = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v.split(',') : undefined))
-    .pipe(z.array(categoryEnum).max(CATEGORIES.length).optional()),
+    .pipe(z.array(categoryEnum).max(ACTIVE_CATEGORIES.length).optional()),
   city: z.string().trim().max(80).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
@@ -215,7 +215,7 @@ router.get('/', optionalAuth, async (req, res) => {
       { description: { contains: q.q, mode: 'insensitive' } },
     ];
   }
-  if (q.category?.length) where.category = { in: q.category };
+  where.category = { in: q.category?.length ? q.category : [...ACTIVE_CATEGORIES] };
   if (q.city) where.city = { contains: q.city, mode: 'insensitive' };
   if (q.mode === 'DAILY') where.dailyRentalEnabled = true;
   if (q.mode === 'HOURLY') where.hourlyRentalEnabled = true;

@@ -17,10 +17,12 @@ export const addDaysIso = (iso: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+/** ShareOn focus: tools and sports equipment. Other categories exist only for older listings (hidden). */
+export const ACTIVE_CATEGORIES: Category[] = ['WORKSHOP', 'GARDEN', 'SPORT'];
 export const CATEGORY_LABELS: Record<Category, string> = {
   GARDEN: 'Záhradné náradie',
-  SPORT: 'Šport',
-  WORKSHOP: 'Dielňa',
+  SPORT: 'Športové vybavenie',
+  WORKSHOP: 'Náradie',
   LEISURE: 'Voľný čas',
   ELECTRONICS: 'Technika',
   HOUSEHOLD: 'Domácnosť',

@@ -48,8 +48,8 @@ describe('HomePage', () => {
     renderHome();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Nekupuj. Požičaj si.' })).toBeInTheDocument();
-    expect(screen.getByText('Bez kaucie, na hodiny aj dni.')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Čo si chceš požičať?')).toBeInTheDocument();
+    expect(screen.getByText('Náradie a športové vybavenie od ľudí v okolí. Bez kaucie, na hodiny aj dni.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Vŕtačka, bicykel, kosačka…')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Veci v okolí' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ako to funguje' })).toBeInTheDocument();
     expect(screen.getByTestId('map')).toBeInTheDocument();
@@ -79,14 +79,14 @@ describe('HomePage', () => {
     renderHome();
     await screen.findByTestId('rent-grid');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dielňa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Náradie' }));
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=WORKSHOP'));
     expect(await screen.findByText('Zatiaľ tu nie sú žiadne veci. Skús inú kategóriu alebo pridaj prvú vec.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dielňa' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Náradie' })).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Technika' }));
-    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=ELECTRONICS'));
-    expect(screen.getByRole('button', { name: 'Dielňa' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Šport' }));
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/api/items?limit=8&category=SPORT'));
+    expect(screen.getByRole('button', { name: 'Náradie' })).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(screen.getByRole('button', { name: 'Všetko' }));
     expect(await screen.findByTestId('rent-grid')).toBeInTheDocument();

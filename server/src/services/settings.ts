@@ -3,6 +3,8 @@ import type { Category, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 
 export const CATEGORIES = ['GARDEN', 'SPORT', 'WORKSHOP', 'LEISURE', 'ELECTRONICS', 'HOUSEHOLD', 'OTHER'] as const satisfies readonly Category[];
+/** ShareOn focus: tools (workshop + garden) and sports equipment. Only these can be listed and browsed. */
+export const ACTIVE_CATEGORIES = ['WORKSHOP', 'GARDEN', 'SPORT'] as const satisfies readonly Category[];
 
 export interface AppSettings {
   platformFeeEnabled: boolean;
