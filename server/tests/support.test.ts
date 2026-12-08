@@ -50,10 +50,12 @@ describe('AI help chat', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('no model', { status: 404 }))
+      .mockResolvedValueOnce(new Response('overloaded', { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 }));
     const ok = await api().post('/api/support/chat').send({ messages: [{ role: 'user', text: 'Ahoj' }] }).expect(200);
     expect(ok.body.reply).toBe('OK');
-    expect(fetchMock.mock.calls[1][0]).toContain('gemini-2.5-flash');
+    expect(fetchMock.mock.calls[1][0]).toContain('gemini-2.5-flash:');
+    expect(fetchMock.mock.calls[2][0]).toContain('gemini-2.5-flash-lite');
     expect(((fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
 
     fetchMock.mockReset().mockResolvedValue(new Response('denied', { status: 403 }));

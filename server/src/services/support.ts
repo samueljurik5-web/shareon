@@ -66,8 +66,8 @@ export interface ChatMessage {
 
 export const supportConfigured = () => Boolean(env.GEMINI_API_KEY);
 
-/** Models tried in order: the configured one, then stable fallbacks (a retired model name answers 404). */
-const modelsToTry = () => [...new Set([env.GEMINI_MODEL.trim(), 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean))];
+/** Models tried in order: the configured one, then stable fallbacks (a retired model answers 404, an overloaded one 500/503). */
+const modelsToTry = () => [...new Set([env.GEMINI_MODEL.trim(), 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean))];
 
 const unavailable = (detail: string) =>
   new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník teraz neodpovedá (${detail}). Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
@@ -108,7 +108,8 @@ export const askSupport = async (messages: ChatMessage[], fetchImpl: typeof fetc
     if (res.status === 429) {
       throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník má teraz veľa otázok. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
     }
-    if (res.status !== 404) break; // only an unknown model is worth retrying with another one
+    // An unknown (404) or overloaded (500/503) model is worth retrying with another one; key problems are not.
+    if (![404, 500, 503].includes(res.status)) break;
   }
   throw unavailable(`kód ${lastStatus}`);
 };
