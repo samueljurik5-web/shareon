@@ -66,8 +66,42 @@ export interface ChatMessage {
 
 export const supportConfigured = () => Boolean(env.GEMINI_API_KEY);
 
-/** Models tried in order: the configured one, then stable fallbacks (a retired model answers 404, an overloaded one 500/503). */
-const modelsToTry = () => [...new Set([env.GEMINI_MODEL.trim(), 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean))];
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const STATIC_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+let discovered: { at: number; models: string[] } | null = null;
+
+/** Rank: stable flash models first (newest version first), then lite, then previews. */
+const rank = (name: string) =>
+  (name.includes('preview') || name.includes('exp') ? 20 : 0) + (name.includes('lite') ? 10 : 0) - (parseFloat(name.replace(/^gemini-/, '')) || 0);
+
+/** Asks Google which models this key can use, so retired model names (404) never break the chat. Cached 6 h. */
+const discoverModels = async (key: string, fetchImpl: typeof fetch): Promise<string[]> => {
+  if (discovered && Date.now() - discovered.at < 6 * 3600_000) return discovered.models;
+  try {
+    const res = await fetchImpl(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
+    const models = (data.models ?? [])
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => (m.name ?? '').replace(/^models\//, ''))
+      .filter((n) => /^gemini-[\d.]+-flash/.test(n) && !/(tts|image|audio|live|thinking)/.test(n))
+      .sort((x, y) => rank(x) - rank(y))
+      .slice(0, 4);
+    discovered = { at: Date.now(), models };
+    return models;
+  } catch {
+    return [];
+  }
+};
+
+/** Models tried in order: the configured one, models Google lists for this key, then static fallbacks. */
+const modelsToTry = async (key: string, fetchImpl: typeof fetch) =>
+  [...new Set([env.GEMINI_MODEL.trim(), ...(await discoverModels(key, fetchImpl)), ...STATIC_MODELS].filter(Boolean))].slice(0, 6);
+
+/** For tests: forget the discovered model list. */
+export const resetModelCache = () => {
+  discovered = null;
+};
 
 const unavailable = (detail: string) =>
   new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník teraz neodpovedá (${detail}). Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
@@ -85,10 +119,10 @@ export const askSupport = async (messages: ChatMessage[], fetchImpl: typeof fetc
     generationConfig: { temperature: 0.3, maxOutputTokens: 2048 },
   });
   let lastStatus = 0;
-  for (const model of modelsToTry()) {
+  for (const model of await modelsToTry(key, fetchImpl)) {
     let res: Response;
     try {
-      res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      res = await fetchImpl(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body,
@@ -103,7 +137,7 @@ export const askSupport = async (messages: ChatMessage[], fetchImpl: typeof fetc
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
       return text || `Na toto ti neviem odpovedať. Napíš nám na ${CONTACT_EMAIL}.`;
     }
-    lastStatus = res.status;
+    if (lastStatus !== 503 && lastStatus !== 500) lastStatus = res.status;
     console.error('[support] Gemini error', model, res.status, (await res.text().catch(() => '')).slice(0, 300));
     if (res.status === 429) {
       throw new AppError(503, 'SUPPORT_UNAVAILABLE', `Pomocník má teraz veľa otázok. Skús to o chvíľu alebo napíš na ${CONTACT_EMAIL}.`);
